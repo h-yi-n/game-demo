@@ -1,7 +1,7 @@
 {
-  "version": "2026-11-29-profile-view",
-  "sourceCommit": "13cef01ca183bbb60dacf5173b42267e6e3402be",
-  "builtAt": "2026-11-29T09:14:38.0278874Z",
+  "version": "2026-11-29-profile-view-r2",
+  "sourceCommit": "a05bd7538454f9d9b49cb402dfb1fbbd0b8273a8",
+  "builtAt": "2026-11-29T09:27:38.3742206Z",
   "runtimeSha256": {
     "index.html": "3d33372d671f9947989b5dcc053082ba427a5c8e42920e7d0d909529e60391f8",
     "js/app.js": "effef35042f968491d00256f8357bef588c0949c897e108654e41dd6e73c27e4",
@@ -9,6 +9,7 @@
     "js/screens/c4_play.js": "f0899ec2a47da561b7fda80695730c67c469c5c7eacc86faae4aa485921244d4",
     "js/screens/parent_data.js": "d3218ad8774b821d2b6aa2c9ba2e618e5c54f4e8b4d073cf1b91cd00b2efc9f3",
     "js/screens/c2-4_collection.js": "d50d6e7de9f683b2eed8f40b54f35e61a738eaa5ece17746ff8b12d2df1893b1",
-    "css/parent-quality.css": "264eec0c34f006388b542f9c3151ce7663390366f0a91174819aee3ed239b025"
+    "css/parent-quality.css": "264eec0c34f006388b542f9c3151ce7663390366f0a91174819aee3ed239b025",
+    "js/levels/markup.js": "90968b641a87ab108c6c16f9b2b17b5b5d545a5328a72f8930fd967cac1d2f3e"
   }
 }
