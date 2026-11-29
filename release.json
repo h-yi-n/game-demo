@@ -2,9 +2,5 @@
   "version": "2026-11-29-web-perf",
   "sourceCommit": "d8c293eda45bcbc28c36d810b0a5e7c2215baf5f",
   "bundle": "68e375d407",
-  "files": {
-    "index.html": "96782cad1776ffc208570bcc0c0b0a42f7eeb098417c8bc9a951c65f3358c014",
-    "css/bundle.css": "81f1771def9cf4a3a33a63959f0ad11a25ffe25a0827605f8ae5822addb5a7fd",
-    "js/bundle.js": "0bc5c6423bc717b44943d4a231caf2afaf1a7a145b6d88f296cc7245f712c175"
-  }
+  "indexBytes": 327946
 }
