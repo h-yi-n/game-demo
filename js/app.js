@@ -20,6 +20,9 @@
   let overlayContext = {};
   let pendingLevel = null;
   let started = false;
+  let navigationGeneration = 0;
+  let transitionCover = null;
+  let screenReady = Promise.resolve();
   function defaultProgress() {
     return {
       selectedSea: 0,
@@ -147,14 +150,17 @@
   /* 切屏：保留旧画面的静态副本淡出，新屏在底下照常播入场动画。
      不这么做的话 innerHTML 一换旧屏立刻消失，中间必然露出 .stage 的深蓝底色，
      就是"先跳一个纯色界面"。 */
-  function crossfadeOut(oldScreen) {
+  function crossfadeOut(oldScreen, hold) {
     const root = document.getElementById("screen-root");
-    if (!root || !oldScreen || prefersReducedMotion()) return;
+    if (!root || !oldScreen || (!hold && prefersReducedMotion())) return null;
     /* 旧屏自己已经在播退场（C1 整体淡出、C2 潜入所选环），再叠一层会互相打架 */
-    if (oldScreen.classList.contains("is-leaving")) return;
+    if (!hold && oldScreen.classList.contains("is-leaving")) return null;
 
     const ghost = oldScreen.cloneNode(true);
+    ghost.classList.remove("is-preparing");
+    if (hold) ghost.classList.remove("is-leaving");
     ghost.classList.add("screen-ghost");
+    if (hold) ghost.classList.add("is-cover");
     ghost.setAttribute("aria-hidden", "true");
     ghost.inert = true;
     ghost.removeAttribute("id");
@@ -186,14 +192,22 @@
     root.appendChild(ghost);
 
     let removed = false;
+    let fading = false;
     const drop = function () {
       if (removed) return;
       removed = true;
       ghost.remove();
     };
-    ghost.addEventListener("animationend", drop);
-    /* 兜底：动画被浏览器跳过时 animationend 不会触发，别把幽灵永久留在页面上 */
-    window.setTimeout(drop, 600);
+    ghost.__fade = function () {
+      if (fading) return;
+      fading = true;
+      ghost.classList.remove("is-cover");
+      if (prefersReducedMotion()) { drop(); return; }
+      ghost.addEventListener("animationend", drop, { once: true });
+      window.setTimeout(drop, 600);
+    };
+    if (!hold) ghost.__fade();
+    return ghost;
   }
   /* 共用底图视频的家族划分。值是 .stage[data-bg] 的取值，也就是
      index.html 里那条常驻层的族名；不在表里的屏（C1 / C3 海域家族）
@@ -214,21 +228,40 @@
     if (!window.Screens[nextScreen]) return;
     const root = document.getElementById("screen-root");
     const oldScreen = root ? root.firstElementChild : null;
+    const oldCover = transitionCover && transitionCover.isConnected ? transitionCover : null;
+    const generation = ++navigationGeneration;
     clearOverlay();
     document.dispatchEvent(new CustomEvent("app:navigate", { detail: { screen: nextScreen } }));
     progress = window.SaveStore.getActive().data;
     if (window.LevelRunner && typeof window.LevelRunner.teardown === "function") window.LevelRunner.teardown();
     currentScreen = nextScreen;
     screenContext = context || {};
-    if (window.Scene && window.Scene.bg) {
-      window.Scene.bg(BG_FAMILY[nextScreen] || null);
-    }
     paintScreen();
-    crossfadeOut(oldScreen);
-    if (window.AudioBus) {
-      window.AudioBus.enter(nextScreen, screenContext.seaIndex);
+    const nextRoot = root.firstElementChild;
+    const preparation = window.ScreenResources.prepare(nextScreen, screenContext, nextRoot);
+    nextRoot.dataset.resourceState = preparation.ready ? "ready" : "preparing";
+    if (!preparation.ready) {
+      nextRoot.classList.add("is-preparing");
+      nextRoot.inert = true;
+      if (oldCover) { root.appendChild(oldCover); transitionCover = oldCover; }
+      else transitionCover = crossfadeOut(oldScreen, true);
+    } else {
+      transitionCover = oldCover || crossfadeOut(oldScreen, false);
+      if (oldCover) root.appendChild(oldCover);
     }
-    if (window.CharacterStage) window.CharacterStage.enter(nextScreen);
+    screenReady = preparation.promise.then(function (result) {
+      if (generation !== navigationGeneration || !nextRoot.isConnected) return false;
+      nextRoot.dataset.resourceState = result.state;
+      nextRoot.classList.remove("is-preparing");
+      nextRoot.inert = false;
+      if (window.Scene && window.Scene.bg) window.Scene.bg(BG_FAMILY[nextScreen] || null);
+      if (window.AudioBus) window.AudioBus.enter(nextScreen, screenContext.seaIndex);
+      if (window.CharacterStage) window.CharacterStage.enter(nextScreen);
+      if (transitionCover && transitionCover.__fade) transitionCover.__fade();
+      transitionCover = null;
+      return true;
+    });
+    nextRoot.__resourcesReady = screenReady;
   }
   function playIntro(replay) {
     overlayId = "intro";
@@ -261,6 +294,8 @@
   }
   function startLevel(seaIndex, levelIndex) {
     if (!isLevelUnlocked(seaIndex, levelIndex)) return;
+    // Prepare the first scene while the existing calibration is in progress.
+    window.ScreenResources.prepare(window.SeaUI.playScreenId(seaIndex, levelIndex), { seaIndex: seaIndex, levelIndex: levelIndex });
     pendingLevel = { seaIndex: seaIndex, levelIndex: levelIndex };
     overlayId = "l2";
     overlayContext = { tried: [false, false, false] };
@@ -544,6 +579,13 @@
     return true;
   }
   window.App = {
+    prepareScreen: function (id, context) { return window.ScreenResources.prepare(id, context).promise; },
+    whenReady: function () { return screenReady; },
+    whenScreenReady: function (element, callback) {
+      return (element.__resourcesReady || Promise.resolve(true)).then(function (active) {
+        if (active && element.isConnected && !element.classList.contains("screen-ghost")) callback();
+      });
+    },
     SEAS: SEAS,
     LEVELS: LEVELS,
     screen: screenFrame,

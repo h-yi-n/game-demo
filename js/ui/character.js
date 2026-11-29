@@ -23,6 +23,7 @@
   var currentId = null;
   var renderedId = null;
   var lastScreen = null;
+  var pendingCollectionChoice = null;
 
   function reduced() {
     return window.matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -42,9 +43,10 @@
     });
   }
 
-  function select(characterId) {
+  function select(characterId, entering) {
     var character = CHARACTERS[characterId];
     if (!root || !character) return false;
+    if (!entering && window.App && window.App.getScreen() === "c2-4" && lastScreen !== "c2-4") pendingCollectionChoice = characterId;
     syncSelection(characterId);
     currentId = characterId;
     // Hidden pages keep the choice without fetching or decoding its media.
@@ -81,14 +83,15 @@
     if (!root) return;
     var visible = Boolean(VISIBLE_SCREENS[screenId]);
     root.dataset.visible = visible ? "true" : "false";
-    if (lastScreen === "c2-4" && screenId !== "c2-4") select(DEFAULT_CHARACTER);
+    if (lastScreen === "c2-4" && screenId !== "c2-4") select(DEFAULT_CHARACTER, true);
     var enteringCollection =
       screenId === "c2-4" && lastScreen !== "c2-4";
     if (enteringCollection) {
-      select(DEFAULT_CHARACTER);
+      select(pendingCollectionChoice || DEFAULT_CHARACTER, true);
     } else {
-      select(currentId || DEFAULT_CHARACTER);
+      select(currentId || DEFAULT_CHARACTER, true);
     }
+    pendingCollectionChoice = null;
     if (visible) play();
     else if (video) video.pause();
     lastScreen = screenId;

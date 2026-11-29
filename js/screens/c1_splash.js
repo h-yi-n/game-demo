@@ -1,6 +1,7 @@
 (function () {
   var leaving = false;
   var leaveTimer = null;
+  var leaveGeneration = 0;
 
   function teardown() {
     document.removeEventListener("click", onClick, false);
@@ -8,6 +9,7 @@
     document.removeEventListener("app:navigate", onScreenNavigate, false);
     window.clearTimeout(leaveTimer);
     leaveTimer = null;
+    leaveGeneration += 1;
     leaving = false;
   }
 
@@ -20,29 +22,33 @@
   }
 
   function leave(next) {
-    if (leaving) return;
     var scr = document.querySelector("#screen-root > .scr-c1:not(.screen-ghost)");
+    if (leaving && scr && scr.classList.contains("is-leaving")) return;
     if (!scr) {
       window.App.navigate(next);
       return;
     }
-    /* 先把下一家族的视频底图放到开屏下面，再让开屏淡出。
-       不能等开屏透明后才切背景，否则两屏之间必然露出纯色舞台底色。 */
-    var nextFamily = next === "c2" ? "c2" : (next === "p1" || next === "p2" ? "p" : null);
-    if (nextFamily && window.Scene && window.Scene.bg) window.Scene.bg(nextFamily);
     leaving = true;
-    scr.classList.add("is-leaving");
+    var request = ++leaveGeneration;
+    Promise.all([window.App.whenReady(), window.App.prepareScreen(next)]).then(function () {
+      if (request !== leaveGeneration || !leaving || !scr.isConnected || window.App.getScreen() !== "c1") return;
+      /* 先把下一家族的视频底图放到开屏下面，再让开屏淡出。
+         不能等开屏透明后才切背景，否则两屏之间必然露出纯色舞台底色。 */
+      var nextFamily = next === "c2" ? "c2" : (next === "p1" || next === "p2" ? "p" : null);
+      if (nextFamily && window.Scene && window.Scene.bg) window.Scene.bg(nextFamily);
+      scr.classList.add("is-leaving");
 
-    var ms = parseFloat(
-      window.getComputedStyle(scr).getPropertyValue("--anim-exit-dur"),
-    );
-    if (!(ms > 0)) ms = 900;
+      var ms = parseFloat(
+        window.getComputedStyle(scr).getPropertyValue("--anim-exit-dur"),
+      );
+      if (!(ms > 0)) ms = 900;
 
-    leaveTimer = window.setTimeout(function () {
-      if (!scr.isConnected || window.App.getScreen() !== "c1") return;
-      teardown();
-      window.App.navigate(next);
-    }, ms);
+      leaveTimer = window.setTimeout(function () {
+        if (!scr.isConnected || window.App.getScreen() !== "c1") return;
+        teardown();
+        window.App.navigate(next);
+      }, ms);
+    });
   }
 
   function onScreenNavigate(event) {

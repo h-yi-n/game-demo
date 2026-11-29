@@ -440,8 +440,11 @@
           if (window.App.getScreen() !== screenId) return;
           const root = document.querySelector("#screen-root > .scr-level:not(.screen-ghost)");
           if (root && root.dataset.screen === screenCode) {
-            if (isVisualLevel) mountEmbeddedRunner(root, visualLevelId);
-            else mountRunner(root, config, steps);
+            window.App.whenScreenReady(root, function () {
+              if (window.App.getScreen() !== screenId) return;
+              if (isVisualLevel) mountEmbeddedRunner(root, visualLevelId);
+              else mountRunner(root, config, steps);
+            });
           }
         });
         if (isVisualLevel) {

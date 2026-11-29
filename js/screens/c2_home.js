@@ -1,12 +1,14 @@
 (function () {
   var leaving = false;
   var leaveTimer = null;
+  var leaveGeneration = 0;
 
   function teardown() {
     document.removeEventListener("click", onRingClick, false);
     document.removeEventListener("app:navigate", teardown, false);
     window.clearTimeout(leaveTimer);
     leaveTimer = null;
+    leaveGeneration += 1;
     leaving = false;
   }
 
@@ -19,26 +21,30 @@
   }
 
   function leave(ring, seaIndex) {
-    if (leaving) return;
     var scr = ring.closest(".scr-c2");
+    if (leaving && scr && scr.classList.contains("is-leaving")) return;
     if (!scr) {
       window.App.openSea(seaIndex);
       return;
     }
     leaving = true;
-    ring.classList.add("is-dived");
-    scr.classList.add("is-leaving");
+    var request = ++leaveGeneration;
+    Promise.all([window.App.whenReady(), window.App.prepareScreen(window.SeaUI.seaScreenId(seaIndex), { seaIndex: seaIndex })]).then(function () {
+      if (request !== leaveGeneration || !leaving || !scr.isConnected || window.App.getScreen() !== "c2") return;
+      ring.classList.add("is-dived");
+      scr.classList.add("is-leaving");
 
-    var ms = parseFloat(
-      window.getComputedStyle(scr).getPropertyValue("--anim-dive-dur"),
-    );
-    if (!(ms > 0)) ms = 700;
+      var ms = parseFloat(
+        window.getComputedStyle(scr).getPropertyValue("--anim-dive-dur"),
+      );
+      if (!(ms > 0)) ms = 700;
 
-    leaveTimer = window.setTimeout(function () {
-      if (!scr.isConnected || window.App.getScreen() !== "c2") return;
-      teardown();
-      window.App.openSea(seaIndex);
-    }, ms);
+      leaveTimer = window.setTimeout(function () {
+        if (!scr.isConnected || window.App.getScreen() !== "c2") return;
+        teardown();
+        window.App.openSea(seaIndex);
+      }, ms);
+    });
   }
 
   function onRingClick(event) {

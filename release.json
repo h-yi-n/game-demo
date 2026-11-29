@@ -1,15 +1,20 @@
 {
-  "version": "2026-11-29-profile-view-r2",
-  "sourceCommit": "a05bd7538454f9d9b49cb402dfb1fbbd0b8273a8",
-  "builtAt": "2026-11-29T09:27:38.3742206Z",
+  "version": "2026-11-29-demo-loading",
+  "sourceCommit": "56d844a03123289297a6eb71a9eb1301d0992d6a",
+  "builtAt": "2026-11-29T10:03:23.5783504Z",
   "runtimeSha256": {
-    "index.html": "3d33372d671f9947989b5dcc053082ba427a5c8e42920e7d0d909529e60391f8",
-    "js/app.js": "effef35042f968491d00256f8357bef588c0949c897e108654e41dd6e73c27e4",
-    "js/store.js": "407364b54d755429f1ee3c0a3f845b235f7714282680741711a32b64c4fa94d4",
-    "js/screens/c4_play.js": "f0899ec2a47da561b7fda80695730c67c469c5c7eacc86faae4aa485921244d4",
+    "index.html": "f2d80091b6e05de2684d793658e9a9b87a51a78c8dbc20ef3c69d1cfdc6c74ee",
+    "js/app.js": "1e6a58351e86e26588d2e4282399594607f21e3c3c21ecbcaee998179f181fd0",
+    "js/store.js": "ef3d2912a287ed3f4bb937cbf641319b9ffe454fdc2c0d1e93bed2939dce8233",
+    "js/screens/c4_play.js": "fcd2aa205ff233b9c6c7818e1aab9f7c432637534338385908cf5c6590037819",
     "js/screens/parent_data.js": "d3218ad8774b821d2b6aa2c9ba2e618e5c54f4e8b4d073cf1b91cd00b2efc9f3",
     "js/screens/c2-4_collection.js": "d50d6e7de9f683b2eed8f40b54f35e61a738eaa5ece17746ff8b12d2df1893b1",
     "css/parent-quality.css": "264eec0c34f006388b542f9c3151ce7663390366f0a91174819aee3ed239b025",
-    "js/levels/markup.js": "90968b641a87ab108c6c16f9b2b17b5b5d545a5328a72f8930fd967cac1d2f3e"
+    "js/levels/markup.js": "90968b641a87ab108c6c16f9b2b17b5b5d545a5328a72f8930fd967cac1d2f3e",
+    "js/ui/resources.js": "0fcacf305ba63ab7ea84f42dff6e5b689eca1eed8aa915dcecfec1b04865eb7a",
+    "css/loading.css": "9e9bb4febadf882126ec0123cf1a09074d8d1c8f4bb576c4e62bbc26d804cc73",
+    "js/screens/c1_splash.js": "9576b45faf8554a24de0078884142cec5e4c6496025a2a8b04560747802e217b",
+    "js/screens/c2_home.js": "671fccf020010ff63d715a53d6bd09a342a8e837944788c8bc8e2998f699ba77",
+    "js/ui/character.js": "bb3a2b970c969517c2e2f95e8e42b45d7bdb5b59f602e892e81fc261d1e3d551"
   }
 }
