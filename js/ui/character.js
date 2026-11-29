@@ -14,7 +14,7 @@
       number: "01",
       name: "小海豚",
       video: "assets/video/hero_main_alpha.webm",
-      poster: "assets/主角-小海豚 定稿.png",
+      poster: "assets/主角-小海豚 定稿.webp",
     },
   };
   var root = document.getElementById("character-stage");

@@ -153,7 +153,7 @@
         var number = String(seaIndex + 1).padStart(2, "0");
         var preview = `
           <span class="ring-preview c2-ring-preview">
-            <img src="assets/海域${seaIndex + 1}预览.png" alt="" draggable="false">
+            <img src="assets/海域${seaIndex + 1}预览.webp" alt="" draggable="false">
           </span>
         `;
         return `

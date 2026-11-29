@@ -183,7 +183,7 @@
       </div>
       <img
         class="level-hero"
-        src="assets/主角-小海豚 定稿.png"
+        src="assets/主角-小海豚 定稿.webp"
         alt="小海豚"
         draggable="false"
       >

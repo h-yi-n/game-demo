@@ -32,7 +32,7 @@
     return `<video
       class="scene-bg c3-bg"
       src="assets/video/海域${seaNumber}底图动画.mp4"
-      poster="assets/video/海域${seaNumber}底图动画-封面.jpg"
+      poster="assets/video/海域${seaNumber}底图动画-封面.webp"
       preload="auto"
       muted
       loop
@@ -125,7 +125,7 @@
     const index = seaIndex * 3 + levelIndex;
     const crop = chapterCrops[index];
     return {
-      src: "assets/levels/level-" + String(index + 1).padStart(2, "0") + "/environment/background-loop.png",
+      src: "assets/levels/level-" + String(index + 1).padStart(2, "0") + "/environment/background-loop.webp",
       position: crop[0] + "% " + crop[1] + "%",
       zoom: crop[2]
     };

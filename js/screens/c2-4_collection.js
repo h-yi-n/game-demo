@@ -3,14 +3,14 @@
   "use strict";
   const creatures = [
     { id: 'dolphin', number: '01', name: '小海豚', level: 0 },
-    { id: 'crab', number: '02', name: '小螃蟹', level: 1, image: 'assets/collection/02-crab.png', scale: 0.74 },
-    { id: 'spiral-shell', number: '03', name: '螺旋贝壳', level: 3, rewardLevel: 3, image: 'assets/rewards/spiral-shell.png', scale: 0.62 },
-    { id: 'tidal-pearl', number: '04', name: '贝壳珍珠', level: 6, rewardLevel: 6, image: 'assets/rewards/tidal-pearl.png', scale: 0.62 },
-    { id: 'blue-crystal', number: '05', name: '蓝色水晶', level: 9, rewardLevel: 9, image: 'assets/rewards/blue-crystal.png' },
-    { id: 'pufferfish', number: '06', name: '小河豚', level: 4, image: 'assets/collection/06-pufferfish.png', scale: 0.74 },
-    { id: 'electric-eel', number: '07', name: '小电鳗', level: 5, image: 'assets/collection/07-electric-eel.png', scale: 0.74 },
-    { id: 'anglerfish', number: '08', name: '小鮟鱇', level: 7, image: 'assets/collection/08-anglerfish.png', scale: 0.76 },
-    { id: 'tropical-fish', number: '09', name: '小热带鱼', level: 2, image: 'assets/collection/09-tropical-fish.png', scale: 0.74 },
+    { id: 'crab', number: '02', name: '小螃蟹', level: 1, image: 'assets/collection/02-crab.webp', scale: 0.74 },
+    { id: 'spiral-shell', number: '03', name: '螺旋贝壳', level: 3, rewardLevel: 3, image: 'assets/rewards/spiral-shell.webp', scale: 0.62 },
+    { id: 'tidal-pearl', number: '04', name: '贝壳珍珠', level: 6, rewardLevel: 6, image: 'assets/rewards/tidal-pearl.webp', scale: 0.62 },
+    { id: 'blue-crystal', number: '05', name: '蓝色水晶', level: 9, rewardLevel: 9, image: 'assets/rewards/blue-crystal.webp' },
+    { id: 'pufferfish', number: '06', name: '小河豚', level: 4, image: 'assets/collection/06-pufferfish.webp', scale: 0.74 },
+    { id: 'electric-eel', number: '07', name: '小电鳗', level: 5, image: 'assets/collection/07-electric-eel.webp', scale: 0.74 },
+    { id: 'anglerfish', number: '08', name: '小鮟鱇', level: 7, image: 'assets/collection/08-anglerfish.webp', scale: 0.76 },
+    { id: 'tropical-fish', number: '09', name: '小热带鱼', level: 2, image: 'assets/collection/09-tropical-fish.webp', scale: 0.74 },
   ];
   function found(creature, data) {
     if (creature.rewardLevel) return Boolean(data.claimedRewards && data.claimedRewards[creature.rewardLevel]);
@@ -32,7 +32,7 @@
       const data = window.SaveStore.getActive().data;
       const cells = creatures.map((creature, index) => {
         const available = found(creature, data);
-        const image = creature.image || 'assets/collection/01-dolphin.png';
+        const image = creature.image || 'assets/collection/01-dolphin.webp';
         if (creature.image) window.CharacterStage.register(creature.id, { number: creature.number, name: creature.name, image: creature.image, scale: creature.scale || 1 });
         return `<button class="coll-cell${index === 0 ? ' is-selected' : ''}${available ? '' : ' is-undiscovered'}" type="button" ${available ? `data-character-id="${creature.id}"` : 'disabled'} aria-label="${available ? creature.name : '尚未发现'}" aria-pressed="${index === 0}">
           <span class="panel-box coll-cell__surface" aria-hidden="true"></span>

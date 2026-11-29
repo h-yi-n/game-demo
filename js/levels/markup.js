@@ -2,9 +2,9 @@ window.Level01Markup = function () {
   return `<main class="level-stage" id="level-stage" tabindex="0" data-action="mouth" data-state="waiting">
     <div class="ocean" aria-hidden="true">
       <div class="ocean__track" id="ocean-track">
-        <img class="ocean__background" src="assets/levels/level-01/environment/background-loop.png" alt="">
-        <img class="ocean__background" src="assets/levels/level-01/environment/background-loop.png" alt="">
-        <img class="ocean__background" src="assets/levels/level-01/environment/background-loop.png" alt="">
+        <img class="ocean__background" src="assets/levels/level-01/environment/background-loop.webp" alt="">
+        <img class="ocean__background" src="assets/levels/level-01/environment/background-loop.webp" alt="">
+        <img class="ocean__background" src="assets/levels/level-01/environment/background-loop.webp" alt="">
       </div>
       <div class="ocean__glow"></div>
       <div class="ocean__rays"><i></i><i></i><i></i></div>
@@ -23,13 +23,13 @@ window.Level01Markup = function () {
     <div class="hero-wrap" id="hero-wrap" aria-hidden="true">
       <div class="hero-trail" id="hero-trail"></div>
       <div class="hero-pulse"><i></i><i></i><i></i></div>
-      <video id="hero-ready" class="hero-state is-active" data-visual="ready" src="assets/hero/states/dolphin-01-ready.webm" poster="assets/hero/states/dolphin-01-ready.png" muted loop playsinline preload="auto"></video>
-      <video id="hero-focus" class="hero-state" data-visual="focus" src="assets/hero/states/dolphin-02-focus.webm" poster="assets/hero/states/dolphin-01-ready.png" muted loop playsinline preload="auto"></video>
-      <video class="hero-state" data-visual="sustain" src="assets/hero/states/dolphin-03-sustain.webm" poster="assets/hero/states/dolphin-01-ready.png" muted loop playsinline preload="auto"></video>
-      <video class="hero-state" data-visual="steady" src="assets/hero/states/dolphin-04-steady.webm" poster="assets/hero/states/dolphin-01-ready.png" muted loop playsinline preload="auto"></video>
-      <video class="hero-state" data-visual="complete" src="assets/hero/states/dolphin-05-complete.webm" poster="assets/hero/states/dolphin-01-ready.png" muted loop playsinline preload="auto"></video>
-      <video class="hero-state" data-visual="waiting" src="assets/hero/states/dolphin-06-waiting.webm" poster="assets/hero/states/dolphin-01-ready.png" muted loop playsinline preload="auto"></video>
-      <img class="hero-fallback" id="hero-fallback" src="assets/hero/states/dolphin-01-ready.png" alt="" hidden>
+      <video id="hero-ready" class="hero-state is-active" data-visual="ready" src="assets/hero/states/dolphin-01-ready.webm" poster="assets/hero/states/dolphin-01-ready.webp" muted loop playsinline preload="auto"></video>
+      <video id="hero-focus" class="hero-state" data-visual="focus" src="assets/hero/states/dolphin-02-focus.webm" poster="assets/hero/states/dolphin-01-ready.webp" muted loop playsinline preload="none"></video>
+      <video class="hero-state" data-visual="sustain" src="assets/hero/states/dolphin-03-sustain.webm" poster="assets/hero/states/dolphin-01-ready.webp" muted loop playsinline preload="none"></video>
+      <video class="hero-state" data-visual="steady" src="assets/hero/states/dolphin-04-steady.webm" poster="assets/hero/states/dolphin-01-ready.webp" muted loop playsinline preload="none"></video>
+      <video class="hero-state" data-visual="complete" src="assets/hero/states/dolphin-05-complete.webm" poster="assets/hero/states/dolphin-01-ready.webp" muted loop playsinline preload="none"></video>
+      <video class="hero-state" data-visual="waiting" src="assets/hero/states/dolphin-06-waiting.webm" poster="assets/hero/states/dolphin-01-ready.webp" muted loop playsinline preload="none"></video>
+      <img class="hero-fallback" id="hero-fallback" src="assets/hero/states/dolphin-01-ready.webp" alt="" hidden>
     </div>
 
     <header class="hud">
@@ -59,7 +59,7 @@ window.Level01Markup = function () {
     <section class="level-pause-panel" id="level-pause-panel" hidden aria-label="已暂停"><div><h2>已暂停</h2><button id="resume-button" type="button">继续</button></div></section>
     <section class="complete-panel" id="complete-panel" hidden>
       <div class="complete-panel__halo"></div>
-      <video class="complete-hero" src="assets/video/hero_result_alpha.webm" autoplay muted loop playsinline></video>
+      <video class="complete-hero" src="assets/video/hero_result_alpha.webm" preload="none" muted loop playsinline></video>
       <span class="complete-panel__kicker" id="complete-level-name">海草迷宫</span>
       <h1>通关！</h1>
       <div class="complete-stars" aria-label="三星通关"><i>★</i><i>★</i><i>★</i></div>

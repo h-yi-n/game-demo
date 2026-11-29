@@ -86,7 +86,7 @@
           <video
             class="scene-bg c1-bg"
             src="assets/video/开屏图动画.mp4"
-            poster="assets/video/开屏图动画-封面.jpg"
+            poster="assets/video/开屏图动画-封面.webp"
             preload="auto"
             muted
             loop

@@ -2,18 +2,18 @@
 (function () {
   "use strict";
   const art = {
-    branches:"assets/encounters/refined/reef-branches.png", fan:"assets/encounters/refined/reef-fan.png",
-    sponge:"assets/encounters/refined/reef-sponge.png", clam:"assets/encounters/refined/common-clam.png",
-    clamOpen:"assets/encounters/refined/common-clam-open.png", anemone:"assets/encounters/refined/reef-anemone.png",
-    split:"assets/encounters/refined/canyon-split.png", vent:"assets/encounters/refined/canyon-vent.png",
-    driftwood:"assets/encounters/refined/canyon-driftwood.png", geode:"assets/encounters/refined/cave-geode.png",
-    ruin:"assets/encounters/refined/cave-ruin.png", altar:"assets/encounters/refined/cave-altar.png",
-    amphora:"assets/encounters/refined/cave-amphora.png", bloom:"assets/encounters/refined/cave-bloom.png",
-    canyonRock:"assets/encounters/refined/canyon-rock.png", seahorse:"assets/collection/03-seahorse.png",
-    crab:"assets/collection/02-crab.png", jellyfish:"assets/collection/04-jellyfish.png",
-    pufferfish:"assets/collection/06-pufferfish.png", anglerfish:"assets/collection/08-anglerfish.png",
-    prism:"assets/levels/level-07/environment/crystal-up-a.png", prismB:"assets/levels/level-07/environment/crystal-up-b.png",
-    prismDown:"assets/levels/level-07/environment/crystal-down-a.png", prismDownB:"assets/levels/level-07/environment/crystal-down-b.png"
+    branches:"assets/encounters/refined/reef-branches.webp", fan:"assets/encounters/refined/reef-fan.webp",
+    sponge:"assets/encounters/refined/reef-sponge.webp", clam:"assets/encounters/refined/common-clam.webp",
+    clamOpen:"assets/encounters/refined/common-clam-open.webp", anemone:"assets/encounters/refined/reef-anemone.webp",
+    split:"assets/encounters/refined/canyon-split.webp", vent:"assets/encounters/refined/canyon-vent.webp",
+    driftwood:"assets/encounters/refined/canyon-driftwood.webp", geode:"assets/encounters/refined/cave-geode.webp",
+    ruin:"assets/encounters/refined/cave-ruin.webp", altar:"assets/encounters/refined/cave-altar.webp",
+    amphora:"assets/encounters/refined/cave-amphora.webp", bloom:"assets/encounters/refined/cave-bloom.webp",
+    canyonRock:"assets/encounters/refined/canyon-rock.webp", seahorse:"assets/collection/03-seahorse.webp",
+    crab:"assets/collection/02-crab.webp", jellyfish:"assets/collection/04-jellyfish.webp",
+    pufferfish:"assets/collection/06-pufferfish.webp", anglerfish:"assets/collection/08-anglerfish.webp",
+    prism:"assets/levels/level-07/environment/crystal-up-a.webp", prismB:"assets/levels/level-07/environment/crystal-up-b.webp",
+    prismDown:"assets/levels/level-07/environment/crystal-down-a.webp", prismDownB:"assets/levels/level-07/environment/crystal-down-b.webp"
   };
   // Source-pixel alpha measurements. Replacing an image requires remeasuring its silhouette.
   const metrics = {"branches":{"size":[1254,1254],"ink":[36,201,1217,1187],"nose":[59,517]},"fan":{"size":[1254,1254],"ink":[32,164,1222,1163],"nose":[123,484]},"sponge":{"size":[1254,1254],"ink":[150,139,1092,1171],"nose":[207,469]},"clam":{"size":[1254,1254],"ink":[73,228,1180,1074],"nose":[478,313],"root":[620,1074]},"clamOpen":{"size":[1254,1254],"ink":[119,76,1124,1075],"root":[620,1075]},"anemone":{"size":[1254,1254],"ink":[60,167,1198,1127],"nose":[163,311]},"split":{"size":[1254,1254],"ink":[38,160,1217,1095],"nose":[81,394]},"vent":{"size":[1254,1254],"ink":[34,364,1214,945],"nose":[433,451]},"driftwood":{"size":[1254,1254],"ink":[54,372,1216,1012],"nose":[201,564]},"geode":{"size":[1254,1254],"ink":[120,218,1134,1067],"nose":[235,456]},"ruin":{"size":[1254,1254],"ink":[31,326,1228,1037],"nose":[187,504]},"altar":{"size":[1254,1254],"ink":[29,524,1226,1004],"nose":[136,553]},"amphora":{"size":[1254,1254],"ink":[121,231,1115,1062],"nose":[371,397]},"bloom":{"size":[1254,1254],"ink":[38,421,1216,1033],"nose":[380,556]},"canyonRock":{"size":[1254,1254],"ink":[34,200,1218,1066],"nose":[329,373]},"seahorse":{"size":[900,900],"ink":[180,30,721,870],"nose":[198,324]},"crab":{"size":[1254,1254],"ink":[42,167,1208,1087]},"jellyfish":{"size":[1254,1254],"ink":[85,62,1143,1209],"nose":[161,406]},"pufferfish":{"size":[1254,1254],"ink":[41,205,1213,1044],"nose":[49,591]},"anglerfish":{"size":[1254,1254],"ink":[70,261,1214,993],"nose":[347,686]},"prism":{"size":[384,555],"ink":[35,35,349,520],"nose":[102,156]},"prismB":{"size":[349,581],"ink":[35,35,314,545]},"prismDown":{"size":[412,573],"ink":[35,35,377,538]},"prismDownB":{"size":[365,612],"ink":[35,36,330,576]}};

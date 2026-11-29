@@ -85,13 +85,11 @@
 .action-demo__sprite {
   width: calc(82 * var(--du));
   height: calc(82 * var(--du));
-  background-image: url("../assets/抿嘴示意图.png");
   background-repeat: no-repeat;
   background-size: 200% 200%;
   filter: drop-shadow(0 0 calc(9 * var(--du)) rgba(255, 255, 255, .22));
   animation: actionSprite 2.4s steps(1, end) infinite;
 }
-.action-demo[data-demo="blow"] .action-demo__sprite { background-image: url("../assets/吹气示意图.png"); }
 .action-demo > i {
   position: absolute;
   inset: calc(9 * var(--du));

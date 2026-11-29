@@ -2,9 +2,9 @@
 (function () {
   "use strict";
   const styles = [
-    { id: 'default', name: '小海豚', image: 'assets/主角-小海豚 定稿.png' },
-    { id: 'skin-coral', name: '珊瑚装饰', image: 'assets/主角-小海豚 皮肤外观1.png' },
-    { id: 'skin-cyan', name: '青色装饰', image: 'assets/主角-小海豚 皮肤外观2.png' },
+    { id: 'default', name: '小海豚', image: 'assets/主角-小海豚 定稿.webp' },
+    { id: 'skin-coral', name: '珊瑚装饰', image: 'assets/主角-小海豚 皮肤外观1.webp' },
+    { id: 'skin-cyan', name: '青色装饰', image: 'assets/主角-小海豚 皮肤外观2.webp' },
   ];
   window.Screens['c2-3'] = {
     render() {

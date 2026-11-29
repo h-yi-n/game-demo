@@ -147,6 +147,16 @@
   function prefersReducedMotion() {
     return window.matchMedia("(prefers-reduced-motion: reduce)").matches;
   }
+  /* 首帧等待画面。主界面真正可以看之前它一直盖在上面，避免慢网下先给一片空底。 */
+  let bootHidden = false;
+  function fadeBoot() {
+    if (bootHidden) return;
+    bootHidden = true;
+    const boot = document.getElementById("boot");
+    if (!boot) return;
+    boot.classList.add("is-done");
+    window.setTimeout(function () { boot.remove(); }, 700);
+  }
   /* 切屏：保留旧画面的静态副本淡出，新屏在底下照常播入场动画。
      不这么做的话 innerHTML 一换旧屏立刻消失，中间必然露出 .stage 的深蓝底色，
      就是"先跳一个纯色界面"。 */
@@ -237,6 +247,9 @@
     currentScreen = nextScreen;
     screenContext = context || {};
     paintScreen();
+    /* 音乐先走一步：不等字体和图片。切屏准备最长要几秒，等准备完再起乐
+       就会"换页之后好一会儿才有声音"。 */
+    if (window.AudioBus) window.AudioBus.enter(nextScreen, screenContext.seaIndex);
     const nextRoot = root.firstElementChild;
     const preparation = window.ScreenResources.prepare(nextScreen, screenContext, nextRoot);
     nextRoot.dataset.resourceState = preparation.ready ? "ready" : "preparing";
@@ -255,10 +268,10 @@
       nextRoot.classList.remove("is-preparing");
       nextRoot.inert = false;
       if (window.Scene && window.Scene.bg) window.Scene.bg(BG_FAMILY[nextScreen] || null);
-      if (window.AudioBus) window.AudioBus.enter(nextScreen, screenContext.seaIndex);
       if (window.CharacterStage) window.CharacterStage.enter(nextScreen);
       if (transitionCover && transitionCover.__fade) transitionCover.__fade();
       transitionCover = null;
+      fadeBoot();
       return true;
     });
     nextRoot.__resourcesReady = screenReady;
@@ -290,6 +303,11 @@
       return;
     }
     if (!setSelectedSea(seaIndex)) return;
+    /* 进海域要换曲。趁开环动画还在走，先把这首拉下来，
+       不然新曲还在下载、旧曲已经淡出，中间就是一段静音。 */
+    if (window.AudioBus && window.AudioBus.preload) {
+      window.AudioBus.preload("seas" + (seaIndex + 1));
+    }
     navigate(window.SeaUI.seaScreenId(seaIndex), { seaIndex: seaIndex });
   }
   function startLevel(seaIndex, levelIndex) {
@@ -473,9 +491,9 @@
        主界面底图在 R52 就换成了循环视频，这张 PNG 现在全项目零引用
        （`.scene-bg-layer--c2` 里只有 <video>，poster 是 jpg）。
        留着它等于在空闲时段白解一张 32MB 的位图，还占下载体积。 */
-    "assets/海域1预览.png",
-    "assets/海域2预览.png",
-    "assets/海域3预览.png",
+    "assets/海域1预览.webp",
+    "assets/海域2预览.webp",
+    "assets/海域3预览.webp",
     /* 三张海域静态底图都已换成循环视频；poster 由 <video> 自己加载，
        不再在这里预热这些零引用 PNG。 */
     /* [2026-11-16] 家长端底图已换成循环视频，不再需要预热那张静态 PNG
@@ -568,6 +586,10 @@
     });
     const requestedScreen = new URLSearchParams(window.location.search).get("screen");
     navigate(requestedScreen && window.Screens[requestedScreen] ? requestedScreen : "c1");
+    window.setTimeout(function () {
+      const boot = document.getElementById("boot");
+      if (boot && !bootHidden) boot.classList.add("is-slow");
+    }, 6000);
     scheduleWarm();
   }
   function setSelectedSea(seaIndex) {
@@ -625,9 +647,9 @@
       navigate("c1");
     },
   };
-  if (document.readyState === "loading") {
-    document.addEventListener("DOMContentLoaded", start);
-  } else {
-    start();
-  }
+  /* 启动时机：等所有脚本都登记完再跑。合并成一个 bundle 之后，本文件后面
+     还有一批 Screens 要注册，若按 readyState 立即启动，导航会找不到目标页。
+     DOMContentLoaded 一定晚于 defer 脚本执行，等它最稳。 */
+  document.addEventListener("DOMContentLoaded", start, { once: true });
+  if (document.readyState === "complete") start();
 })();

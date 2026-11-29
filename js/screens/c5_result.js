@@ -71,7 +71,7 @@
         const metrics = context.metrics || (window.Level01 && window.Level01.getMetrics ? window.Level01.getMetrics() : null);
         const seconds = metrics ? Math.round(metrics.activeSeconds) : summary.seconds;
         return `
-          <div class="sea-result-backdrop" aria-hidden="true"><img src="assets/海域${seaIndex + 1}底图.png" alt=""></div>
+          <div class="sea-result-backdrop" aria-hidden="true"><img src="assets/海域${seaIndex + 1}底图.webp" alt=""></div>
           <video
             class="sea-result-character"
             src="assets/video/hero_result_alpha.webm"

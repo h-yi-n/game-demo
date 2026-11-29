@@ -1,9 +1,9 @@
 (function () {
   "use strict";
   const REWARDS = {
-    3: { name: "螺旋贝壳", image: "assets/rewards/spiral-shell.png", xp: 40 },
-    6: { name: "贝壳珍珠", image: "assets/rewards/tidal-pearl.png", xp: 50 },
-    9: { name: "蓝色水晶", image: "assets/rewards/blue-crystal.png", xp: 60 },
+    3: { name: "螺旋贝壳", image: "assets/rewards/spiral-shell.webp", xp: 40 },
+    6: { name: "贝壳珍珠", image: "assets/rewards/tidal-pearl.webp", xp: 50 },
+    9: { name: "蓝色水晶", image: "assets/rewards/blue-crystal.webp", xp: 60 },
   };
   const total = d => Number.isFinite(d.totalCompletions) ? d.totalCompletions : d.sessions.length;
   const MILESTONES = [

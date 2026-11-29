@@ -209,7 +209,7 @@
       item.style.setProperty("--x", String(sceneryX));
       item.style.setProperty("--y", String(plant.y));
       item.style.setProperty("--w", String(plant.w * (LEVEL_ID >= 4 ? .65 : LEVEL_ID === 1 ? .8 : .85)));
-      item.innerHTML = `<img src="${ASSET}${plant.name}.png" alt="">`;
+      item.innerHTML = `<img src="${ASSET}${plant.name}.webp" alt="">`;
       (plant.back ? back : front).appendChild(item);
     });
     const bubbles = root.querySelector("#ambient-bubbles");
@@ -248,22 +248,6 @@
       encounter.className = "encounter encounter--" + step.action;
       encounter.dataset.step = String(stepIndex);
       encounter.style.setProperty("--encounter-x", String(step.encounterX));
-      let plants;
-      if (LEVEL.obstacles) {
-        if (step.action === "blow") {
-          plants = '<img data-half="left" src="' + ASSET + LEVEL.obstacles.blow[0] + '" alt=""><img data-half="right" src="' + ASSET + LEVEL.obstacles.blow[0] + '" alt="">';
-        } else {
-          const resistIndex = steps.slice(0, stepIndex + 1).filter(function (item) { return item.action === "resist"; }).length - 1;
-          const obstacleName = LEVEL.obstacles.resist[resistIndex % LEVEL.obstacles.resist.length];
-          plants = '<img src="' + ASSET + obstacleName + '" alt=""><div class="encounter__tension"><i></i><i></i></div>';
-        }
-      } else if (step.action === "blow") {
-        plants = '<img src="' + ASSET + 'seaweed-mint.png" alt=""><img src="' + ASSET + 'seaweed-blue.png" alt=""><img src="' + ASSET + 'seaweed-aqua.png" alt="">';
-      } else {
-        plants = '<img src="' + ASSET + 'coral-purple.png" alt=""><img src="' + ASSET + 'coral-lilac.png" alt=""><div class="encounter__tension"><i></i><i></i></div>';
-      }
-      const terrain = ["reef-rise.png", "canyon-rise.png", "crystal-rise.png"][Math.floor((LEVEL_ID - 1) / 3)];
-      encounter.innerHTML = '<svg class="encounter__ground" viewBox="0 0 500 60" aria-hidden="true"><path d="M0 48Q65 18 145 29Q210 4 280 22Q380 10 500 46Q375 60 260 55Q120 64 0 48"/></svg><img class="encounter__terrain" src="assets/encounters/' + terrain + '" alt=""><div class="encounter__scene">' + plants + '</div>';
       if (window.EncounterScenes) window.EncounterScenes.decorate(encounter, { levelId: LEVEL_ID, round: step.round, stepIndex: stepIndex, action: step.action, asset: ASSET });
       encountersRoot.appendChild(encounter);
       encounterElements.set(stepIndex, encounter);
@@ -450,6 +434,12 @@
       options.onComplete(getMetrics());
     } else {
       root.querySelector("#complete-panel").hidden = false;
+      /* 面板里那条循环动画原来靠 autoplay 常驻下载；改成显示时才取。 */
+      const panelHero = root.querySelector(".complete-hero");
+      if (panelHero) {
+        panelHero.preload = "auto";
+        panelHero.play().catch(function () {});
+      }
     }
     softChime();
   }
@@ -920,7 +910,7 @@
   document.title = "第" + LEVEL_ID + "关 · " + LEVEL.title;
   root.querySelector(".hud__level strong").textContent = LEVEL.title;
   root.querySelector(".hud__eyebrow").textContent = LEVEL.sea + " · 0" + LEVEL_ID;
-  root.querySelectorAll(".ocean__background").forEach(function (image) { image.src = ASSET + "background-loop.png"; });
+  root.querySelectorAll(".ocean__background").forEach(function (image) { image.src = ASSET + "background-loop.webp"; });
   root.dataset.level = String(LEVEL_ID);
 
   const stateObserver = new MutationObserver(function () {
@@ -943,6 +933,38 @@
   const initialInput = window.ActionInput.snapshot().active;
   if (initialInput) {
     document.dispatchEvent(new CustomEvent("actioninputtick", { detail: { action: initialInput } }));
+  }
+
+  /* 六个角色状态合计约 6 MB。全部 preload=auto 会在进关卡时一起抢带宽，
+     把关卡本身和海域底图挤在后面。这里只保留待机态立即下载，其余按
+     最可能用到的顺序逐个预热，一次只占一条连接。 */
+  function warmHeroStates() {
+    if (reducedMotion) return;
+    const order = ["focus", "sustain", "steady", "waiting", "complete"];
+    let cursor = 0;
+    function next() {
+      if (disposed || cursor >= order.length) return;
+      const name = order[cursor];
+      cursor += 1;
+      const video = heroVideos.find(function (item) { return item.dataset.visual === name; });
+      if (!video) { next(); return; }
+      let done = false;
+      const finish = function () {
+        if (done) return;
+        done = true;
+        video.removeEventListener("loadeddata", finish);
+        video.removeEventListener("canplaythrough", finish);
+        video.removeEventListener("error", finish);
+        window.setTimeout(next, 120);
+      };
+      video.preload = "auto";
+      video.addEventListener("loadeddata", finish);
+      video.addEventListener("canplaythrough", finish);
+      video.addEventListener("error", finish);
+      try { video.load(); } catch (_) { finish(); }
+      window.setTimeout(finish, 20000);
+    }
+    window.setTimeout(next, 1200);
   }
 
   const api = {
@@ -1010,6 +1032,7 @@
     },
   };
   window.Level01 = api;
+  warmHeroStates();
   return api;
   }
 
