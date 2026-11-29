@@ -21,6 +21,7 @@
   var video = root ? root.querySelector("video") : null;
   var image = root ? root.querySelector("img") : null;
   var currentId = null;
+  var renderedId = null;
   var lastScreen = null;
 
   function reduced() {
@@ -28,7 +29,7 @@
   }
 
   function play() {
-    if (!video || video.hidden || reduced()) return;
+    if (!video || video.hidden || root.dataset.visible !== "true" || reduced()) return;
     var result = video.play();
     if (result && result.catch) result.catch(function () {});
   }
@@ -43,11 +44,13 @@
 
   function select(characterId) {
     var character = CHARACTERS[characterId];
-    if (!character) return false;
+    if (!root || !character) return false;
     syncSelection(characterId);
-    if (currentId === characterId) return true;
-
     currentId = characterId;
+    // Hidden pages keep the choice without fetching or decoding its media.
+    if (root.dataset.visible !== "true") return true;
+    if (renderedId === characterId) return true;
+    renderedId = characterId;
     root.dataset.characterId = character.id;
     root.style.setProperty("--character-scale", character.scale || 1);
     root.dataset.motion = character.video ? "original" : "float";
@@ -55,8 +58,10 @@
       if (image) image.hidden = true;
       video.hidden = false;
       video.poster = character.poster || "";
-      video.src = character.video;
-      video.load();
+      if (video.getAttribute("src") !== character.video) {
+        video.src = character.video;
+        video.load();
+      }
       play();
     } else {
       if (video) {
@@ -74,17 +79,16 @@
 
   function enter(screenId) {
     if (!root) return;
+    var visible = Boolean(VISIBLE_SCREENS[screenId]);
+    root.dataset.visible = visible ? "true" : "false";
     if (lastScreen === "c2-4" && screenId !== "c2-4") select(DEFAULT_CHARACTER);
     var enteringCollection =
       screenId === "c2-4" && lastScreen !== "c2-4";
     if (enteringCollection) {
       select(DEFAULT_CHARACTER);
-    } else if (!currentId) {
-      select(DEFAULT_CHARACTER);
+    } else {
+      select(currentId || DEFAULT_CHARACTER);
     }
-
-    var visible = Boolean(VISIBLE_SCREENS[screenId]);
-    root.dataset.visible = visible ? "true" : "false";
     if (visible) play();
     else if (video) video.pause();
     lastScreen = screenId;

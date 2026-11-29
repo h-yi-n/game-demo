@@ -1,41 +1,29 @@
-/* C2-3 皮肤（页内标题写「外观」）
-   三个圆环直接复用 C3-1：同一套 .ring-slot / .ring-bubble / .c3-ring--* 类，
-   同一批 --c3-* token。Figma 里这两张的三环实测同坐标，所以是字面意义上的复用，
-   不是"照着画一遍"。
-   这一版环里不放皮肤缩略图（内容后补），只用玻璃环 + 编号把骨架立住。
-   环不可点，所以用 <div>：外观页只做选择预览，跳转仍在别处。 */
-window.Screens["c2-3"] = {
-  render() {
-    const Scene = window.Scene;
-    const previews = ["assets/主角-小海豚 定稿.png", "assets/主角-小海豚 皮肤外观1.png", "assets/主角-小海豚 皮肤外观2.png"];
-    const rings = [
-      ["c3-ring--center", "c3-index--center", "01"],
-      ["c3-ring--left", "c3-index--left", "02"],
-      ["c3-ring--right", "c3-index--right", "03"],
-    ]
-      .map(function ([ringClass, indexClass, number], index) {
-        return `
-          <div class="ring-slot c3-ring ${ringClass}" aria-hidden="true">
-            <span class="ring-float">
-              <span class="ring-preview c3-ring-preview" aria-hidden="true"><img src="${previews[index]}" alt="" draggable="false"></span>
-              <span class="ring-bubble"></span>
-              <span class="ring-index c3-index ${indexClass}">${number}</span>
-            </span>
-          </div>
-        `;
-      })
-      .join("");
-
-    window.requestAnimationFrame(function () {
-      window.SeaUI.bindRingFocus(document.querySelector(".scr-c2-3"));
-    });
-
-    return Scene.page({
-      id: "c2-3",
-      title: "外观",
-      label: "C2-3 外观",
-      back: "c2",
-      content: rings,
-    });
-  },
-};
+/* 外观沿用原三泡泡展示，不影响关卡内的角色动作。 */
+(function () {
+  "use strict";
+  const styles = [
+    { id: 'default', name: '小海豚', image: 'assets/主角-小海豚 定稿.png' },
+    { id: 'skin-coral', name: '珊瑚装饰', image: 'assets/主角-小海豚 皮肤外观1.png' },
+    { id: 'skin-cyan', name: '青色装饰', image: 'assets/主角-小海豚 皮肤外观2.png' },
+  ];
+  window.Screens['c2-3'] = {
+    render() {
+      const data = window.SaveStore.getActive().data;
+      const rings = styles.map((style, index) => {
+        const position = ['center', 'left', 'right'][index];
+        const available = index === 0 || (data.unlockedSkins || []).includes(style.id);
+        return `<div class="ring-slot c3-ring c3-ring--${position}" data-appearance="${style.id}" aria-label="${style.name}，${available ? '已解锁' : '未解锁'}">
+          <span class="ring-float">
+            <span class="ring-preview c3-ring-preview"><img src="${style.image}" alt="" draggable="false"></span>
+            <span class="ring-bubble" aria-hidden="true"></span>
+            <span class="ring-index c3-index c3-index--${position}">${String(index + 1).padStart(2, '0')}</span>
+            <span class="appearance-caption"><strong>${style.name}</strong></span>
+            ${available ? '' : '<span class="ring-state" aria-hidden="true"><svg viewBox="0 0 24 24"><rect x="5" y="10" width="14" height="11" rx="3"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/></svg></span>'}
+          </span>
+        </div>`;
+      }).join('');
+      window.requestAnimationFrame(function () { window.SeaUI.bindRingFocus(document.querySelector('.scr-c2-3')); });
+      return window.Scene.page({ id: 'c2-3', title: '外观', back: 'c2', content: rings });
+    },
+  };
+})();

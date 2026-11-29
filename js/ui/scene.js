@@ -104,7 +104,7 @@
       <header class="page-head" data-hero="${sea.number}">
         <p class="page-head__meta">海域</p>
         <span class="page-head__rule" aria-hidden="true"></span>
-        <p class="page-head__level">lv.01</p>
+        <p class="page-head__level">Lv.${window.SaveStore.levelFromXp(window.SaveStore.getActive().data.xp).level}</p>
         <span class="page-head__rule-h" aria-hidden="true"></span>
         <p class="page-head__hero">${sea.number}</p>
         <p class="page-head__name">${window.App.escapeHtml(sea.name)}</p>

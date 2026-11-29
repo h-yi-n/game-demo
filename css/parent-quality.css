@@ -1,0 +1,46 @@
+/* 家长端沿用 ui.css 的原稿坐标、图表和 30% 半透明面板。 */
+.parent-quality .p-panel { pointer-events: auto; }
+.parent-quality .pq-history-tools button {
+  padding: calc(8 * var(--du)) calc(15 * var(--du));
+  border: 1px solid rgba(255, 255, 255, .35);
+  border-radius: calc(20 * var(--du));
+  background: transparent;
+  color: var(--on-g-1);
+  font-family: var(--font-figma-title);
+  font-size: var(--fs-body);
+  line-height: 1.25;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.parent-quality .pq-history-tools button:hover:not(:disabled) { background: var(--panel-fill); }
+.parent-quality .pq-history-tools button:focus-visible { outline: var(--lw-emph) solid var(--on-g-1); outline-offset: var(--sp-1); }
+.parent-quality .pq-history-tools button:disabled { opacity: .35; cursor: default; }
+.parent-quality .p-demo { max-width:45%; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.parent-quality .p-trend .p-demo { margin-right:auto; }
+.parent-quality .pq-empty { margin-top: calc(62 * var(--du)); text-align: center; font-size: var(--fs-lg); }
+.parent-quality .pq-recent-source { justify-content: space-between; gap: calc(4 * var(--du)); }
+.parent-quality .p-history table { height: auto; }
+.parent-quality .p-history thead tr { height: calc(42 * var(--du)); }
+.parent-quality .p-history tbody tr { height: calc(36 * var(--du)); }
+.parent-quality .p-history th small { display: block; font-size: calc(12 * var(--du)); line-height: 1.2; }
+.parent-quality .pq-col-date { width: 13%; }
+.parent-quality .pq-col-level { width: 21%; }
+.parent-quality .pq-col-source { width: 12%; }
+.parent-quality .pq-col-time { width: 11%; }
+.parent-quality .pq-table-separator { margin: 0 calc(5 * var(--du)); }
+.parent-quality .p-history .pq-table-empty { height: calc(178 * var(--du)); text-align: center; }
+.parent-quality .pq-history-tools {
+  position: absolute;
+  left: calc(var(--p2-b-x) * var(--du));
+  top: calc(730 * var(--du));
+  width: calc(var(--p2-b-w) * var(--du));
+  z-index: 5;
+  display: flex;
+  justify-content: space-between;
+  color: var(--on-g-1);
+  font-family: var(--font-figma-title);
+  font-size: var(--fs-body);
+}
+.parent-quality .pq-export, .parent-quality .pq-pagination { display: flex; align-items: center; gap: calc(12 * var(--du)); }
+.parent-quality .pq-pagination > span { min-width: calc(45 * var(--du)); text-align: center; }
+.parent-quality .pq-save-warning { position: absolute; left: calc(149 * var(--du)); top: calc(790 * var(--du)); max-width: calc(1050 * var(--du)); color: white; font-family: var(--font-figma-title); font-size: var(--fs-body); }

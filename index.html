@@ -133,6 +133,17 @@
     </main>
 
     <link rel="stylesheet" href="css/level-01.css">
+    <link rel="stylesheet" href="css/quality-ui.css">
+    <link rel="stylesheet" href="css/parent-quality.css">
+    <link rel="stylesheet" href="css/session.css">
+    <link rel="stylesheet" href="css/background-quality.css">
+    <link rel="stylesheet" href="css/encounter-scenes.css">
+    <link rel="stylesheet" href="css/gameplay-refinement.css">
+    <link rel="stylesheet" href="css/cutout-quality.css">
+    <svg class="cutout-defs" width="0" height="0" aria-hidden="true" focusable="false"><defs>
+      <filter id="cutout-large" color-interpolation-filters="sRGB"><feMorphology in="SourceAlpha" operator="erode" radius="3" result="inset"/><feGaussianBlur in="inset" stdDeviation=".35" result="edge"/><feComposite in="SourceGraphic" in2="edge" operator="in"/></filter>
+      <filter id="cutout-small" color-interpolation-filters="sRGB"><feMorphology in="SourceAlpha" operator="erode" radius=".8" result="inset"/><feGaussianBlur in="inset" stdDeviation=".25" result="edge"/><feComposite in="SourceGraphic" in2="edge" operator="in"/></filter>
+    </defs></svg>
 
     <script src="js/config.js"></script>
     <script src="js/store.js"></script>
@@ -140,7 +151,10 @@
     <script src="js/ui/character.js"></script>
     <script src="js/ui/sea.js"></script>
     <script src="js/ui/input.js"></script>
+    <script src="js/ui/input-compat.js"></script>
+    <script src="js/ui/mouth-icons.js"></script>
     <script src="js/levels/configs.js"></script>
+    <script src="js/levels/encounter-scenes.js"></script>
     <script src="js/levels/markup.js"></script>
     <script src="js/app.js"></script>
     <script src="js/ui/icons.js"></script>
@@ -160,7 +174,6 @@
     <script src="js/screens/p1_overview.js"></script>
     <script src="js/screens/p2_plan.js"></script>
     <script src="js/screens/p3_records.js"></script>
-    <script src="js/screens/l1_rest.js"></script>
     <script src="js/screens/l2_calibration.js"></script>
   </body>
 </html>

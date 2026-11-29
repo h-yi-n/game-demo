@@ -217,6 +217,10 @@
     window.LevelRunner = {
       root: root,
       probe: level.probe,
+      pause: level.pause,
+      resume: level.resume,
+      setPaused: level.setPaused,
+      getMetrics: level.getMetrics,
       teardown: level.teardown,
     };
     activeRunner = { teardown: level.teardown };
@@ -433,7 +437,8 @@
     return {
       render() {
         window.requestAnimationFrame(function () {
-          const root = document.querySelector(".scr-level");
+          if (window.App.getScreen() !== screenId) return;
+          const root = document.querySelector("#screen-root > .scr-level:not(.screen-ghost)");
           if (root && root.dataset.screen === screenCode) {
             if (isVisualLevel) mountEmbeddedRunner(root, visualLevelId);
             else mountRunner(root, config, steps);

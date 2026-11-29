@@ -1,15 +1,19 @@
 (function () {
   var leaving = false;
+  var leaveTimer = null;
 
   function teardown() {
     document.removeEventListener("click", onClick, false);
     document.removeEventListener("actioninputhold", onActionHold, false);
     document.removeEventListener("app:navigate", onScreenNavigate, false);
+    window.clearTimeout(leaveTimer);
+    leaveTimer = null;
     leaving = false;
   }
 
   function mount() {
     teardown();
+    if (window.App.getScreen() !== "c1" || !document.querySelector("#screen-root > .scr-c1:not(.screen-ghost)")) return;
     document.addEventListener("click", onClick, false);
     document.addEventListener("actioninputhold", onActionHold, false);
     document.addEventListener("app:navigate", onScreenNavigate, false);
@@ -17,7 +21,7 @@
 
   function leave(next) {
     if (leaving) return;
-    var scr = document.querySelector(".scr-c1");
+    var scr = document.querySelector("#screen-root > .scr-c1:not(.screen-ghost)");
     if (!scr) {
       window.App.navigate(next);
       return;
@@ -34,14 +38,15 @@
     );
     if (!(ms > 0)) ms = 900;
 
-    window.setTimeout(function () {
+    leaveTimer = window.setTimeout(function () {
+      if (!scr.isConnected || window.App.getScreen() !== "c1") return;
       teardown();
       window.App.navigate(next);
     }, ms);
   }
 
   function onScreenNavigate(event) {
-    if (event.detail && event.detail.screen !== "c1") teardown();
+    teardown();
   }
 
   function onClick(event) {

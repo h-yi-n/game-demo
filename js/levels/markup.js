@@ -38,7 +38,7 @@ window.Level01Markup = function () {
         <strong>海草迷宫</strong>
       </div>
       <div class="journey" aria-label="关卡进度">
-        <div class="journey__labels"><span></span><span id="journey-percent">0%</span></div>
+        <span id="journey-percent" hidden>0%</span>
         <div class="journey__track"><span id="journey-fill"></span><i id="journey-dot"></i></div>
       </div>
     </header>
@@ -50,15 +50,13 @@ window.Level01Markup = function () {
     <section class="action-card" id="action-card" aria-live="polite">
       <div class="action-ring" id="action-ring">
         <svg viewBox="0 0 120 120" aria-hidden="true"><circle class="action-ring__base" cx="60" cy="60" r="53"></circle><circle class="action-ring__value" id="action-ring-value" cx="60" cy="60" r="53"></circle></svg>
-        <div class="action-demo" id="action-demo" data-demo="mouth" aria-hidden="true"><span class="action-demo__sprite"></span><i></i><i></i></div>
+        <div class="action-demo" id="action-demo" data-demo="mouth" aria-hidden="true">${["mouth","resist","blow"].map(id=>`<svg class="mouth-action-icon" data-mouth-icon="${id}" viewBox="0 0 190 130">${window.MouthActionIcons[id]}</svg>`).join("")}</div>
       </div>
+      <div class="action-guidance"><strong id="action-label">抿嘴前进</strong></div>
     </section>
 
-    <div class="round-toast" id="round-toast" role="status" aria-label="这一阶段完成"><span>✓</span></div>
-
-
-
-
+    <section class="mission-discovery" id="mission-discovery" hidden role="status"><strong id="discovery-title"></strong></section>
+    <section class="level-pause-panel" id="level-pause-panel" hidden aria-label="已暂停"><div><h2>已暂停</h2><button id="resume-button" type="button">继续</button></div></section>
     <section class="complete-panel" id="complete-panel" hidden>
       <div class="complete-panel__halo"></div>
       <video class="complete-hero" src="assets/video/hero_result_alpha.webm" autoplay muted loop playsinline></video>

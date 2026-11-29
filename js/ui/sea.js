@@ -41,11 +41,15 @@
     ></video>`;
   }
 
+  const boundRingRoots = new WeakSet();
+
   function bindRingFocus(root) {
-    if (!root) return;
+    if (!root || boundRingRoots.has(root)) return;
     const rings = Array.from(root.querySelectorAll(".c3-ring"));
     if (!rings.length) return;
+    boundRingRoots.add(root);
     let activeIndex = -1;
+    let keyboardFocus = false;
 
     function focusRing(nextIndex, lockDisplacedRing) {
       if (nextIndex === activeIndex) return;
@@ -77,14 +81,54 @@
 
     rings.forEach(function (ring, ringIndex) {
       ring.addEventListener("mouseenter", function () {
-        if (ring.dataset.ringSuppressed === "true") return;
+        if (keyboardFocus || ring.dataset.ringSuppressed === "true") return;
         focusRing(ringIndex, true);
+      });
+      ring.addEventListener("mousemove", function (event) {
+        if (keyboardFocus && (event.movementX || event.movementY)) {
+          keyboardFocus = false;
+          focusRing(ringIndex, true);
+        }
       });
       ring.addEventListener("mouseleave", function () {
         delete ring.dataset.ringSuppressed;
       });
+      ring.addEventListener("focus", function () {
+        keyboardFocus = true;
+        rings.forEach(function (item) { delete item.dataset.ringSuppressed; });
+        focusRing(ringIndex, false);
+      });
+      ring.addEventListener("keydown", function (event) {
+        let target;
+        if (event.key === "ArrowLeft" || event.key === "ArrowRight") {
+          const role = event.key === "ArrowLeft" ? "left" : "right";
+          target = rings.find(function (item) { return item.dataset.ringRole === role; });
+        } else if (event.key === "Home") target = rings[0];
+        else if (event.key === "End") target = rings[rings.length - 1];
+        if (target) {
+          event.preventDefault();
+          target.focus({ preventScroll: true });
+        }
+      });
     });
     focusRing(0, false);
+  }
+
+  /* Crop the actual level map around its main landform, away from the swimming lane. */
+  const chapterCrops = [
+    [6, 100, 1.55], [12, 100, 1.8], [12, 95, 1.7],
+    [10, 85, 1.55], [10, 100, 2.7], [82, 100, 2.7],
+    [6, 100, 1.7], [89, 100, 2], [100, 65, 1.7]
+  ];
+
+  function levelPreview(seaIndex, levelIndex) {
+    const index = seaIndex * 3 + levelIndex;
+    const crop = chapterCrops[index];
+    return {
+      src: "assets/levels/level-" + String(index + 1).padStart(2, "0") + "/environment/background-loop.png",
+      position: crop[0] + "% " + crop[1] + "%",
+      zoom: crop[2]
+    };
   }
 
   window.SeaUI = {
@@ -102,5 +146,6 @@
     },
     background: background,
     bindRingFocus: bindRingFocus,
+    levelPreview: levelPreview,
   };
 })();

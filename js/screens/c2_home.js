@@ -1,20 +1,26 @@
 (function () {
   var leaving = false;
+  var leaveTimer = null;
 
   function teardown() {
     document.removeEventListener("click", onRingClick, false);
+    document.removeEventListener("app:navigate", teardown, false);
+    window.clearTimeout(leaveTimer);
+    leaveTimer = null;
     leaving = false;
   }
 
   function mount() {
     teardown();
+    if (window.App.getScreen() !== "c2" || !document.querySelector("#screen-root > .scr-c2:not(.screen-ghost)")) return;
     document.addEventListener("click", onRingClick, false);
+    document.addEventListener("app:navigate", teardown, false);
     bindTitlePreview(window.App.getSelectedSea());
   }
 
   function leave(ring, seaIndex) {
     if (leaving) return;
-    var scr = document.querySelector(".scr-c2");
+    var scr = ring.closest(".scr-c2");
     if (!scr) {
       window.App.openSea(seaIndex);
       return;
@@ -28,7 +34,8 @@
     );
     if (!(ms > 0)) ms = 700;
 
-    window.setTimeout(function () {
+    leaveTimer = window.setTimeout(function () {
+      if (!scr.isConnected || window.App.getScreen() !== "c2") return;
       teardown();
       window.App.openSea(seaIndex);
     }, ms);
@@ -37,7 +44,7 @@
   function onRingClick(event) {
     var ring =
       event.target.closest && event.target.closest(".c2-ring[data-sea-index]");
-    if (!ring) return;
+    if (!ring || ring.closest(".screen-ghost") || window.App.getScreen() !== "c2") return;
     var seaIndex = Number(ring.dataset.seaIndex);
     if (
       !Number.isInteger(seaIndex) ||
@@ -131,6 +138,8 @@
       var selectedSea = App.getSelectedSea();
       var selectedLabel = App.SEAS[selectedSea].name;
       var selectedNumber = String(selectedSea + 1).padStart(2, "0");
+      var profile = window.SaveStore.getActive();
+      var growth = window.SaveStore.levelFromXp(profile.data.xp);
 
       function renderSeaRing(seaIndex, ringClass, indexClass) {
         var current = selectedSea === seaIndex;
@@ -148,7 +157,7 @@
             ${!unlocked ? "disabled" : ""}
             data-sea-index="${seaIndex}"
             data-ring="sea-${seaIndex + 1}"
-            aria-label="海域 ${seaIndex + 1}，前往章内三关"
+            aria-label="${App.escapeHtml(App.SEAS[seaIndex].name)}，${unlocked ? '选择关卡' : '完成前一海域后解锁'}"
           >
             <span class="ring-float">
               ${preview}
@@ -197,7 +206,7 @@
           <div class="c2-title" data-sea="${selectedSea}">
             <p class="c2-title__meta">海域</p>
             <span class="c2-title__rule-v" aria-hidden="true"></span>
-            <p class="c2-title__level">lv.01</p>
+            <p class="c2-title__level">Lv.${growth.level}</p>
             <span class="c2-title__rule-h" aria-hidden="true"></span>
             <p class="c2-title__hero">${selectedNumber}</p>
             <p class="c2-title__name">${App.escapeHtml(selectedLabel)}</p>
@@ -212,15 +221,19 @@
           <nav class="c2-tools" aria-label="设置与工具">
             <button class="c2-tool" type="button" data-nav="c2-1" aria-label="设置">
               <span class="c2-tool__icon">${Icons.settings}</span>
+              <span class="c2-tool__label">设置</span>
             </button>
             <button class="c2-tool" type="button" data-nav="c2-3" aria-label="外观">
               <span class="c2-tool__icon">${Icons.skin}</span>
+              <span class="c2-tool__label">外观</span>
             </button>
             <button class="c2-tool" type="button" data-nav="c2-4" aria-label="图鉴">
               <span class="c2-tool__icon">${Icons.collection}</span>
+              <span class="c2-tool__label">图鉴</span>
             </button>
             <button class="c2-tool" type="button" data-nav="c2-2" aria-label="成就">
               <span class="c2-tool__icon">${Icons.achievement}</span>
+              <span class="c2-tool__label">成就</span>
             </button>
           </nav>
 

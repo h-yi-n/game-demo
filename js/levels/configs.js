@@ -54,4 +54,36 @@
       feedback: [0,4,0,4,0,0], blank: [5,0,5,0,0,0], cruise: [480,560,440,620,500,680,540,600],
     },
   };
+
+  // Story beats vary the adventure without changing a single prescribed action.
+  const missions = [
+    null,
+    null,
+    { task: "寻找迷宫里的螺旋贝壳", discovery: "发现螺旋贝壳！", image: "assets/rewards/spiral-shell.png", kind: "treasure", rewardLevel: 3 },
+    null,
+    null,
+    { task: "寻找峡谷深处的潮汐之心", discovery: "潮汐之心亮起来了！", image: "assets/rewards/tidal-pearl.png", kind: "treasure", rewardLevel: 6 },
+    null,
+    null,
+    { task: "唤醒水晶秘境的光", discovery: "水晶秘境苏醒了！", image: "assets/rewards/blue-crystal.png", kind: "treasure", rewardLevel: 9 },
+  ];
+  // One ordered beat for every R/B token. Both actions share the same material budget.
+  // A recolour, extra animal or inverted crystal never creates a new material identity.
+  const stories = [
+    { theme: "grass-rescue", sequence: ["R:reef-branches","R:seahorse","B:weed-rescue","R:reef-fan","R:common-clam","B:reef-anemone","R:reef-sponge","R:seahorse","B:weed-rescue","R:reef-branches","R:reef-fan"] },
+    { theme: "coral-passage", sequence: ["R:reef-fan","B:reef-anemone","R:reef-branches","R:reef-sponge","B:common-clam","R:seahorse","R:reef-fan","B:reef-anemone","R:reef-branches","R:reef-sponge","B:common-clam","R:seahorse","R:reef-fan"] },
+    { theme: "shell-maze", sequence: ["R:common-clam","B:reef-anemone","R:reef-fan","R:reef-branches","B:weed-rescue","R:reef-sponge","B:common-clam","R:seahorse","R:reef-fan","R:reef-branches","B:weed-rescue","R:reef-sponge","B:reef-anemone","R:seahorse"] },
+    { theme: "narrow-current", sequence: ["R:canyon-split","B:canyon-vent","R:canyon-rock","R:pufferfish","B:canyon-driftwood","R:canyon-split","B:canyon-vent","R:common-clam","R:canyon-rock","B:canyon-driftwood","R:pufferfish","B:canyon-vent","R:canyon-split","R:common-clam"] },
+    { theme: "jelly-rescue", sequence: ["R:jellyfish","R:pufferfish","B:canyon-vent","R:canyon-split","R:jellyfish","R:common-clam","B:canyon-driftwood","R:pufferfish","R:canyon-rock","B:jellyfish","B:canyon-vent","R:canyon-split","R:common-clam"] },
+    { theme: "tidal-confluence", sequence: ["R:common-clam","B:canyon-vent","R:canyon-split","R:canyon-rock","B:canyon-driftwood","R:jellyfish","B:common-clam","R:pufferfish","R:canyon-split","B:canyon-vent","B:canyon-driftwood","R:canyon-rock","R:jellyfish","B:common-clam","R:pufferfish","R:canyon-split"] },
+    { theme: "crystal-mine", sequence: ["R:crystal-hang","B:cave-geode","R:anglerfish","R:cave-ruin","B:cave-amphora","R:cave-altar","B:cave-bloom","R:cave-geode","R:crystal-prism","B:cave-amphora","B:cave-bloom","R:cave-altar","R:cave-ruin","B:cave-geode","R:anglerfish","R:crystal-hang"] },
+    { theme: "stone-exchange", sequence: ["R:cave-altar","B:cave-amphora","R:anglerfish","R:cave-ruin","B:cave-geode","R:cave-altar","B:cave-bloom","R:crystal-prism","R:cave-amphora","B:anglerfish","B:cave-geode","R:cave-ruin","R:cave-altar","R:cave-amphora","B:cave-bloom","R:crystal-hang","R:cave-ruin"] },
+    { theme: "crystal-sanctum", sequence: ["R:crystal-hang","B:cave-bloom","R:anglerfish","R:cave-geode","B:cave-amphora","R:cave-altar","B:cave-ruin","R:crystal-prism","R:cave-bloom","B:cave-amphora","B:cave-geode","R:anglerfish","R:cave-altar","R:cave-ruin","B:cave-bloom","R:crystal-hang","R:cave-geode","R:cave-ruin"] }
+  ];
+  missions.forEach(function (mission, index) {
+    const level = window.LEVEL_VISUAL_CONFIGS[index + 1];
+    level.mission = mission;
+    level.storyTheme = stories[index].theme;
+    level.encounterSequence = stories[index].sequence;
+  });
 })();

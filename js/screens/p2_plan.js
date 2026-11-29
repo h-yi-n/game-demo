@@ -1,103 +1,33 @@
-/* P2 家长端 · 历史记录
-   页面分工：上方只看跨周变化，下方只看单次训练明细，不重复 P1 的每日图和本周小结。
-   数据全部来自 parent_data.js 的演示数据，本页不读写存储。 */
+/* 原版上下分区：四周趋势、全部保留记录分页与导出。 */
 window.Screens.p2 = {
   render() {
     const data = window.ParentDemoData;
     const esc = window.App.escapeHtml;
-    const weeklyMax = 60 * 60;
-
-    const trendColumns = data.weekStarts
-      .map(function (weekStart, index) {
-        const week = data.summarizeWeek(weekStart);
-        const minutes = Math.round(week.totalSeconds / 60);
-        const height = Math.min(100, (week.totalSeconds / weeklyMax) * 100);
-        const currentClass = index === data.weekStarts.length - 1 ? " is-current" : "";
-        return `
-          <div class="p-trend__week${currentClass}" aria-label="${data.formatShortDate(weekStart)} 起，${week.sessionCount} 次，共 ${minutes} 分钟">
-            <span class="p-trend__value">${minutes}</span>
-            <span class="p-trend__track" aria-hidden="true">
-              <span class="p-trend__bar" style="--bar-height: ${height}%"></span>
-            </span>
-            <span class="p-trend__date">${data.formatShortDate(weekStart)} 起</span>
-            <span class="p-trend__count">${week.sessionCount} 次</span>
-          </div>
-        `;
-      })
-      .join("");
-
-    const historyRows = data.recent(4)
-      .map(function (session) {
-        return `
-          <tr>
-            <td>${data.formatShortDate(session.date)}<span>${session.weekday}</span></td>
-            <td class="p-history__level">${esc(session.sea)} · 第 ${data.levelNumber(session)} 关</td>
-            <td>${data.formatClock(session.durationSec)}</td>
-            <td>${esc(session.status)}</td>
-            ${data.actionDefs
-              .map(function (action) {
-                const value = session.actions[action.key];
-                return `<td>${value.count}<i>/</i>${value.seconds}</td>`;
-              })
-              .join("")}
-          </tr>
-        `;
-      })
-      .join("") || '<tr><td colspan="7">暂无训练记录</td></tr>';
-
+    const history = data.history();
+    const weeks = data.weekStarts.map(start => ({ start: start, summary: data.summarizeWeek(start) }));
+    const weeklyMax = Math.max(60, ...weeks.map(week => week.summary.totalSeconds));
+    const saveStatus = window.SaveStore.getSaveStatus();
+    const trend = weeks.map((week, index) => `
+      <div class="p-trend__week${index === weeks.length - 1 ? " is-current" : ""}" aria-label="${data.formatShortDate(week.start)} 起，有效动作 ${data.formatClock(week.summary.totalSeconds)}，训练 ${week.summary.activeDays} 天">
+        <span class="p-trend__value">${Number((week.summary.totalSeconds / 60).toFixed(1))}</span><span class="p-trend__track" aria-hidden="true"><span class="p-trend__bar" style="--bar-height:${week.summary.totalSeconds / weeklyMax * 100}%"></span></span><span class="p-trend__date">${data.formatShortDate(week.start)} 起</span><span class="p-trend__count">${week.summary.activeDays} 天${index === weeks.length - 1 ? " · 本周" : ""}</span>
+      </div>`).join("");
+    const rows = history.rows.map(session => `
+      <tr><td>${esc(data.formatShortDate(session.date))} · ${session.weekday}</td><td>${esc(session.sea || "海域")} · 第 ${esc(data.levelNumber(session))} 关</td><td>${session.sourceLabel}</td><td>${data.formatClock(session.effectiveSec)}</td><td>${data.formatClock(session.elapsedSec)}</td>${data.actionDefs.map(action => `<td>${session.actions[action.key].count}<span class="pq-table-separator">/</span>${Math.round(session.actions[action.key].seconds)}</td>`).join("")}</tr>`).join("");
+    window.requestAnimationFrame(data.bind);
     return `
-      <article class="scr scr-p1 scr-p2" aria-label="P2 家长端 · 历史记录">
-        <h1 class="visually-hidden">P2 家长端 · 历史记录</h1>
-
-        <p class="p-title">历史记录</p>
-
-        <nav class="p-tabs" aria-label="家长端页面">
-          <button class="p-tab" type="button" data-nav="p1">本周概览</button>
-          <span class="p-tab is-current" aria-current="page">历史记录</span>
-        </nav>
-
-        <section class="panel-p2-a p-panel p-trend" aria-labelledby="p-trend-title">
-          <div class="p-panel__head">
-            <h2 id="p-trend-title">近 4 周</h2>
-            <span class="p-panel__unit">总时长 / 分钟&nbsp;&nbsp;·&nbsp;&nbsp;演示数据</span>
-          </div>
-          <div class="p-trend__chart" role="img" aria-label="近四周训练总时长与次数">
-            ${trendColumns}
-          </div>
+      <article class="scr scr-p1 scr-p2 parent-quality" aria-label="家长端 · 历史记录">
+        <h1 class="visually-hidden">历史记录</h1>
+        <p class="p-title" aria-hidden="true">历史记录</p>
+        <nav class="p-tabs" aria-label="家长端页面"><button type="button" class="p-tab" data-nav="p1">本周概览</button><span class="p-tab is-current" aria-current="page">历史记录</span></nav>
+        <section class="panel-p2-a p-panel p-trend" aria-labelledby="p-trend-title"><div class="p-panel__head"><h2 id="p-trend-title">近四周</h2><span class="p-demo">${esc(data.profileLabel())}</span><span class="p-panel__unit">有效动作时长 / 分钟</span></div><div class="p-trend__chart" role="img" aria-label="近四周训练天数与有效动作时长">${trend}</div></section>
+        <section class="panel-p2-b p-panel p-history" aria-label="单次记录">
+          <table><caption class="visually-hidden">每条完成记录的有效动作时长、经过时间、来源，以及三项动作的段数和秒数</caption><colgroup><col class="pq-col-date"><col class="pq-col-level"><col class="pq-col-source"><col class="pq-col-time"><col class="pq-col-time"><col><col><col></colgroup><thead><tr><th scope="col">日期</th><th scope="col">关卡</th><th scope="col">来源</th><th scope="col">有效动作</th><th scope="col">经过时间</th><th scope="col">抿嘴<small>段 / 秒</small></th><th scope="col">抗阻<small>段 / 秒</small></th><th scope="col">吹气<small>段 / 秒</small></th></tr></thead><tbody>${rows || '<tr><td colspan="8" class="pq-table-empty">暂无记录</td></tr>'}</tbody></table>
         </section>
-
-        <section class="panel-p2-b p-panel p-history" aria-label="最近四次训练明细">
-          <table>
-            <caption class="visually-hidden">最近四次训练明细，动作列依次表示完成次数和累计动作秒数</caption>
-            <colgroup>
-              <col class="p-history__col-date">
-              <col class="p-history__col-level">
-              <col class="p-history__col-time">
-              <col class="p-history__col-status">
-              <col span="3">
-            </colgroup>
-            <thead>
-              <tr>
-                <th scope="col">日期</th>
-                <th scope="col">关卡</th>
-                <th scope="col">用时</th>
-                <th scope="col">状态</th>
-                <th scope="col">抿嘴 <span>次 / 秒</span></th>
-                <th scope="col">抗阻 <span>次 / 秒</span></th>
-                <th scope="col">吹气 <span>次 / 秒</span></th>
-              </tr>
-            </thead>
-            <tbody>${historyRows}</tbody>
-          </table>
-        </section>
-
-        <span class="panel-label panel-label--p2-l1">训练趋势</span>
-        <span class="panel-label panel-label--p2-l2">单次记录</span>
-
-        <button class="figma-back app-back" type="button" data-nav="c1" aria-label="返回 C1 开屏">
-          ${Icons.back}
-        </button>
-      </article>
-    `;
+        <div class="pq-history-tools"><div class="pq-export"><button type="button" data-parent-export="csv">导出表格</button><button type="button" data-parent-export="json">备份档位</button></div><div class="pq-pagination" aria-label="记录分页"><span>${history.total} 条</span><button type="button" data-parent-page="-1" ${history.page === 0 ? "disabled" : ""} aria-label="上一页记录">上一页</button><span>${history.page + 1} / ${history.pages}</span><button type="button" data-parent-page="1" ${history.page >= history.pages - 1 ? "disabled" : ""} aria-label="下一页记录">下一页</button></div></div>
+        <span class="panel-label panel-label--p2-l1">训练趋势</span><span class="panel-label panel-label--p2-l2">单次记录</span>
+        <p class="pq-export-status visually-hidden" role="status"></p>
+        ${saveStatus.ok ? "" : `<p class="pq-save-warning" role="status">${esc(saveStatus.message)}</p>`}
+        <button type="button" class="figma-back app-back" data-nav="c1" aria-label="返回开屏">${window.Icons.back}</button>
+      </article>`;
   },
 };

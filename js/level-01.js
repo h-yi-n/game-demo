@@ -9,10 +9,11 @@
   const FEEDBACK = LEVEL.feedback;
   const BLANK = LEVEL.blank;
   const CRUISE_DISTANCES = LEVEL.cruise;
+  const mission = LEVEL.mission;
   const ACTION = {
-    M: { id: "mouth", visual: "steady", speed: 30 },
-    R: { id: "resist", visual: "focus", speed: 16 },
-    B: { id: "blow", visual: "sustain", speed: 36 },
+    M: { id: "mouth", visual: "steady", speed: 30, label: "抿嘴前进" },
+    R: { id: "resist", visual: "focus", speed: 16, label: "抗阻寻路" },
+    B: { id: "blow", visual: "sustain", speed: 36, label: "吹气开路" },
   };
 
   const embedded = Boolean(options.embedded);
@@ -21,8 +22,8 @@
   const journeyFill = root.querySelector("#journey-fill");
   const journeyDot = root.querySelector("#journey-dot");
   const journeyPercent = root.querySelector("#journey-percent");
-  const toast = root.querySelector("#round-toast");
   const heroWrap = root.querySelector("#hero-wrap");
+  const blowStream = root.querySelector("#blow-stream");
   const encountersRoot = root.querySelector("#encounters");
   const actionDemo = root.querySelector("#action-demo");
   const heroVideos = Array.from(root.querySelectorAll(".hero-state"));
@@ -37,6 +38,17 @@
   let completed = 0;
   let busy = false;
   let paused = false;
+  let pauseReason = "";
+  let pausedAt = 0;
+  let pausedMs = 0;
+  let disposed = false;
+  let ending = false;
+  let finished = false;
+  let pausedAnimations = [];
+  const mountedAt = performance.now();
+  const actualActions = { mouth: { seconds: 0, count: 0 }, resist: { seconds: 0, count: 0 }, blow: { seconds: 0, count: 0 } };
+  const stepInputChannels = new Set();
+  const inputSources = new Set();
   let hasStarted = false;
   let awaitingPress = true;
   let pendingAction = null;
@@ -44,20 +56,26 @@
   let stepBest = 0;
   let stepStrength = 1;
   let inputOffsetSec = 0;
-  let chainIntoStep = false;
-  let heroApproach = 0;
-  let stepBaseTravel = 0;
   let travel = 0;
+  let displayTravel = 0;
+  let motionFrame = 0;
+  let crossing = null;
+  let drift = null;
+  let liveInput = null;
+  let heroVelocityY = 0;
+  let heroY = 0;
+  let heroTilt = 0;
+  let restY = 0;
+  let idleTime = 0;
+  let designUnit = 1;
+  let backgroundSpan = 1470;
   let activeVisual = "ready";
   let lastTrail = 0;
-  let feedbackFrame = 0;
+
   let stateChangedAt = performance.now();
   let shownIndex = -1;
-  let vaultAnimation = null;
-  let recoveryAnimation = null;
-  let recoveryTimer = 0;
+
   const vaultSteps = [];
-  let audioEnabled = false;
   let audioContext = null;
   let music = null;
 
@@ -78,19 +96,72 @@
   });
 
   function later(callback, delay) {
-    const timer = window.setTimeout(function () {
-      timers.delete(timer);
-      if (paused) {
-        later(callback, 100);
-      } else {
-        callback();
-      }
-    }, delay);
+    const timer = { callback: callback, remaining: delay, due: 0, id: null };
     timers.add(timer);
+    if (!paused) armTimer(timer);
+    return timer;
+  }
+
+  function armTimer(timer) {
+    timer.due = performance.now() + timer.remaining;
+    timer.id = window.setTimeout(function () {
+      timers.delete(timer);
+      if (!disposed) timer.callback();
+    }, timer.remaining);
+  }
+
+  function getMetrics() {
+    const targetActions = { mouth: { seconds: 0, count: 0 }, resist: { seconds: 0, count: 0 }, blow: { seconds: 0, count: 0 } };
+    steps.forEach(function (step) { targetActions[step.action].seconds += step.hold; targetActions[step.action].count += 1; });
+    const round = function (value) { return Math.round(value * 100) / 100; };
+    const actual = {};
+    Object.keys(actualActions).forEach(function (key) { actual[key] = { seconds: round(actualActions[key].seconds), count: actualActions[key].count }; });
+    return {
+      actualActions: actual, targetActions: targetActions,
+      activeSeconds: round(Object.values(actualActions).reduce(function (sum, value) { return sum + value.seconds; }, 0)),
+      elapsedSeconds: round((performance.now() - mountedAt) / 1000),
+      pausedSeconds: round((pausedMs + (paused ? performance.now() - pausedAt : 0)) / 1000),
+      completedSteps: completed, plannedSeconds: steps.reduce(function (sum, step) { return sum + step.hold; }, 0),
+      inputSources: Array.from(inputSources),
+    };
+  }
+
+  function setPaused(value, reason) {
+    if (disposed || finished || paused === Boolean(value)) return;
+    paused = Boolean(value);
+    if (crossing) crossing.lastTime = performance.now();
+    root.dataset.paused = String(paused);
+    const panel = root.querySelector("#level-pause-panel");
+    if (paused) {
+      pauseReason = reason || "user";
+      pausedAt = performance.now();
+      pendingAction = null;
+      liveInput = null;
+      if (steps[index]) steps[index].cruiseEntry = null;
+      timers.forEach(function (timer) { window.clearTimeout(timer.id); timer.remaining = Math.max(0, timer.due - pausedAt); });
+      heroVideos.forEach(function (video) { video.pause(); });
+      pausedAnimations = root.getAnimations({ subtree: true }).filter(function (animation) { return animation.playState === "running"; });
+      pausedAnimations.forEach(function (animation) { animation.pause(); });
+      // External rest/device overlays own their own UI; explicit user pauses use the resume panel.
+      panel.hidden = pauseReason !== "user";
+    } else {
+      pausedMs += performance.now() - pausedAt;
+      pausedAt = 0;
+      pauseReason = "";
+      panel.hidden = true;
+      stateChangedAt = performance.now();
+      awaitingPress = true;
+      pendingAction = null;
+      timers.forEach(armTimer);
+      pausedAnimations.forEach(function (animation) { if (animation.playState === "paused") animation.play(); });
+      pausedAnimations = [];
+      if (!busy && !ending) { root.dataset.state = "waiting"; setHeroVisual("waiting"); }
+      else setHeroVisual(activeVisual);
+    }
   }
 
   function buildEnvironment() {
-    // Decorative plants stay anchored to the screen; only the ocean track scrolls.
+    // Decorative plants share the obstacle world coordinates.
     const layout = [
       { name: "seaweed-blue", x: -60, y: 50, w: 175 },
       { name: "coral-lilac", x: 330, y: 88, w: 130, back: true },
@@ -109,6 +180,19 @@
     const back = root.querySelector("#back-flora");
     const front = root.querySelector("#front-flora");
     layout.forEach(function (plant, plantIndex) {
+      // The background already carries each area's landscape. Keep only sparse,
+      // rooted foreground plants that belong to that area's story.
+      const accents = {
+        "grass-rescue": [0, 2, 5, 7, 10, 11],
+        "coral-passage": [1, 3, 6, 9],
+        "shell-maze": [1, 9],
+        "narrow-current": [0, 7],
+        "jelly-rescue": [0, 5, 11],
+        "tidal-confluence": [1, 6, 9],
+        "crystal-mine": [], "stone-exchange": [], "crystal-sanctum": []
+      };
+      const selected = accents[LEVEL.storyTheme];
+      if (selected && !selected.includes(plantIndex)) return;
       if (LEVEL.skipSeaweed && plant.name.startsWith("seaweed")) return;
       const item = document.createElement("div");
       item.className = "flora";
@@ -124,7 +208,7 @@
       }
       item.style.setProperty("--x", String(sceneryX));
       item.style.setProperty("--y", String(plant.y));
-      item.style.setProperty("--w", String(plant.w));
+      item.style.setProperty("--w", String(plant.w * (LEVEL_ID >= 4 ? .65 : LEVEL_ID === 1 ? .8 : .85)));
       item.innerHTML = `<img src="${ASSET}${plant.name}.png" alt="">`;
       (plant.back ? back : front).appendChild(item);
     });
@@ -149,16 +233,17 @@
     steps.forEach(function (step, stepIndex) {
       step.startTravel = plannedTravel;
       step.resolved = false;
-      plannedTravel += actionDistance(step, 1, 1);
-      if (step.feedback) {
-        plannedTravel += 570;
-      } else if (step.action !== "mouth") {
-        step.exitDistance = 480;
-        step.exitDuration = 900;
-        plannedTravel += step.exitDistance;
+      if (step.action === "mouth") plannedTravel += step.cruiseDistance;
+      if (step.action !== "mouth") {
+        step.scene = window.EncounterScenes && window.EncounterScenes.describe ? window.EncounterScenes.describe({ levelId: LEVEL_ID, round: step.round, stepIndex: stepIndex, action: step.action }) : { passage: step.action === "resist" ? "over" : "through" };
+        const interaction = interactionPoint(step);
+        // The preceding mouth action carries the player all the way to this target.
+        // Do not reserve another automatic forward burst after that action ends.
+        step.encounterX = step.startTravel + heroNose().x + interaction.gap - interaction.x;
+        plannedTravel = step.encounterX + encounterBounds(step).right - heroWrap.offsetLeft / designUnit + 360;
       }
+      step.endTravel = plannedTravel;
       if (step.action === "mouth") return;
-      step.encounterX = step.startTravel + 1180;
       const encounter = document.createElement("div");
       encounter.className = "encounter encounter--" + step.action;
       encounter.dataset.step = String(stepIndex);
@@ -166,7 +251,7 @@
       let plants;
       if (LEVEL.obstacles) {
         if (step.action === "blow") {
-          plants = '<img src="' + ASSET + LEVEL.obstacles.blow[0] + '" alt="">';
+          plants = '<img data-half="left" src="' + ASSET + LEVEL.obstacles.blow[0] + '" alt=""><img data-half="right" src="' + ASSET + LEVEL.obstacles.blow[0] + '" alt="">';
         } else {
           const resistIndex = steps.slice(0, stepIndex + 1).filter(function (item) { return item.action === "resist"; }).length - 1;
           const obstacleName = LEVEL.obstacles.resist[resistIndex % LEVEL.obstacles.resist.length];
@@ -177,23 +262,24 @@
       } else {
         plants = '<img src="' + ASSET + 'coral-purple.png" alt=""><img src="' + ASSET + 'coral-lilac.png" alt=""><div class="encounter__tension"><i></i><i></i></div>';
       }
-      encounter.innerHTML = '<div class="encounter__scene">' + plants + '</div>';
+      const terrain = ["reef-rise.png", "canyon-rise.png", "crystal-rise.png"][Math.floor((LEVEL_ID - 1) / 3)];
+      encounter.innerHTML = '<svg class="encounter__ground" viewBox="0 0 500 60" aria-hidden="true"><path d="M0 48Q65 18 145 29Q210 4 280 22Q380 10 500 46Q375 60 260 55Q120 64 0 48"/></svg><img class="encounter__terrain" src="assets/encounters/' + terrain + '" alt=""><div class="encounter__scene">' + plants + '</div>';
+      if (window.EncounterScenes) window.EncounterScenes.decorate(encounter, { levelId: LEVEL_ID, round: step.round, stepIndex: stepIndex, action: step.action, asset: ASSET });
       encountersRoot.appendChild(encounter);
       encounterElements.set(stepIndex, encounter);
     });
   }
 
   function buildGoal() {
-    return;
+    if (!mission) return;
     let finalIndex = steps.length - 1;
     while (finalIndex > 0 && steps[finalIndex].action === "mouth") finalIndex -= 1;
     goalElement = document.createElement("div");
     goalElement.className = "level-goal";
     goalElement.dataset.finalStep = String(finalIndex);
-    goalElement.style.setProperty("--goal-x", String(steps[finalIndex].encounterX + 360));
-    goalElement.innerHTML = LEVEL.goal.map(function (name) {
-      return '<img src="' + ASSET + name + '" alt="">';
-    }).join("");
+    goalElement.style.setProperty("--goal-x", String(steps[steps.length - 1].endTravel + 780));
+    goalElement.dataset.kind = mission.kind;
+    goalElement.innerHTML = '<div class="discovery-glow"></div><img src="' + mission.image + '" alt="">';
     encountersRoot.appendChild(goalElement);
   }
 
@@ -206,26 +292,22 @@
     const next = clearing ? upcoming[0] : upcoming[1];
     if (goalElement) {
       const finalIndex = Number(goalElement.dataset.finalStep);
-      const goalX = Number(goalElement.style.getPropertyValue("--goal-x")) - travel;
-      goalElement.classList.toggle("is-near", goalX > -260 && goalX < 1850);
-      goalElement.classList.toggle("is-found", steps[finalIndex].resolved);
+      const goalX = Number(goalElement.style.getPropertyValue("--goal-x")) - displayTravel;
+      const goalAvailable = !mission.rewardLevel || index >= finalIndex;
+      goalElement.classList.toggle("is-near", goalAvailable && goalX > -260 && goalX < 1850);
+      goalElement.classList.toggle("is-found", ending || finished);
     }
     encounterElements.forEach(function (encounter, stepIndex) {
       const step = steps[stepIndex];
-      const screenX = step.encounterX - travel;
+      const screenX = step.encounterX - displayTravel;
       const nextIsVisible = stepIndex === next;
-      const near = (step.resolved || stepIndex === target || nextIsVisible) && screenX > -420 && screenX < 1900;
+      const near = (step.resolved || stepIndex === target || nextIsVisible) && screenX > -520 && screenX < 1900;
       encounter.classList.toggle("is-near", near);
       encounter.classList.toggle("is-target", stepIndex === target);
       encounter.classList.toggle("is-next", stepIndex === next);
       encounter.classList.toggle("is-resolved", step.resolved);
       encounter.classList.toggle("is-current", stepIndex === index);
     });
-  }
-
-  function updateHeroApproach() {
-    root.style.setProperty("--hero-shift", (heroApproach * 400).toFixed(2));
-    root.style.setProperty("--hero-lift", (heroApproach * 85).toFixed(2));
   }
 
   function canSatisfy(action, requirement) {
@@ -237,6 +319,11 @@
 
   function actionMeta(step) {
     return ACTION[Object.keys(ACTION).find(function (key) { return ACTION[key].id === step.action; })];
+  }
+
+  function actionVisual(step) {
+    const passage = step.scene && step.scene.passage;
+    return passage === "over" ? "focus" : passage === "under" ? "sustain" : actionMeta(step).visual;
   }
 
   function setHeroVisual(name, restart) {
@@ -257,38 +344,34 @@
     });
   }
 
-  function actionDistance(step, ratio, strength) {
-    const meta = actionMeta(step);
-    let eased = ratio;
-    if (step.action === "mouth") {
-      eased = ratio * 0.85 + ratio * ratio * (3 - 2 * ratio) * 0.15;
-    } else if (step.action === "resist") {
-      eased = ratio + Math.sin(ratio * Math.PI * 4) * 0.03;
-    } else if (step.action === "blow") {
-      eased = 1 - Math.pow(1 - ratio, 1.65);
-    }
-    const force = step.action === "mouth" ? 0.7 + Math.max(0, Math.min(1, strength)) * 0.3 : 1;
-    if (step.action === "mouth") return step.cruiseDistance * eased * force;
-    return step.hold * meta.speed * eased * force;
-  }
-
   function setProgress(value, resolved) {
     const global = Math.min(1, (resolved ? completed : completed + value) / steps.length);
     const percent = Math.round(global * 100);
     journeyFill.style.width = `${global * 100}%`;
     journeyDot.style.left = `${global * 100}%`;
-    journeyPercent.textContent = `${percent}%`;
+    if (journeyPercent) journeyPercent.textContent = `${percent}%`;
     ring.style.strokeDashoffset = String(333 * (1 - value));
+    root.style.setProperty("--action-progress", String(value));
+    const encounter = encounterElements.get(index);
+    if (encounter) {
+      encounter.style.setProperty("--action-progress", String(value));
+      if (window.EncounterScenes) window.EncounterScenes.progress(encounter, value);
+    }
+  }
+
+  function refreshGeometry() {
+    designUnit = Math.min(root.clientWidth / 1600, root.clientHeight / 900) || 1;
+    backgroundSpan = Math.max(1, root.clientWidth / designUnit - 130);
+    root.style.setProperty("--du", designUnit + "px");
+    root.style.setProperty("--background-width", root.clientWidth + "px");
+    root.style.setProperty("--background-span", backgroundSpan.toFixed(3));
+    if (blowStream) blowStream.style.top = "calc((" + (heroNose().y - 80).toFixed(2) + " + var(--hero-y,0)) * var(--du))";
+    if (crossing) measureCrossing(crossing);
+    if (steps[index] && Number.isFinite(steps[index].poseStartY)) steps[index].poseEndY = steps[index].action === "mouth" ? nextDockHeight(index) : dockHeight(steps[index], index);
   }
 
   function setTravel(value) {
-    travel = Math.max(travel, value);
-    const unit = Math.min(root.clientWidth / 1600, root.clientHeight / 900);
-    const loopLength = unit > 0 ? root.clientWidth / unit : 1600;
-    const backgroundTravel = travel % loopLength;
-    root.style.setProperty("--travel", travel.toFixed(2));
-    root.style.setProperty("--background-travel", backgroundTravel.toFixed(2));
-    updateEncounters();
+    if (Number.isFinite(value)) travel = Math.max(travel, value);
   }
 
   function spawnTrail() {
@@ -301,16 +384,18 @@
   }
 
   function softChime() {
-    if (!audioEnabled) return;
+    const volume = window.AudioBus ? window.AudioBus.getVolume() : 0.35;
+    if (volume <= 0 || disposed || paused) return;
     try {
       audioContext = audioContext || new (window.AudioContext || window.webkitAudioContext)();
+      if (audioContext.state === "suspended") audioContext.resume().catch(function () {});
       [523.25, 659.25, 783.99].forEach(function (frequency, i) {
         const oscillator = audioContext.createOscillator();
         const gain = audioContext.createGain();
         oscillator.type = "sine";
         oscillator.frequency.value = frequency;
         gain.gain.setValueAtTime(0, audioContext.currentTime + i * 0.09);
-        gain.gain.linearRampToValueAtTime(0.055, audioContext.currentTime + i * 0.09 + 0.025);
+        gain.gain.linearRampToValueAtTime(0.12 * volume, audioContext.currentTime + i * 0.09 + 0.025);
         gain.gain.exponentialRampToValueAtTime(0.001, audioContext.currentTime + i * 0.09 + 0.65);
         oscillator.connect(gain).connect(audioContext.destination);
         oscillator.start(audioContext.currentTime + i * 0.09);
@@ -319,48 +404,39 @@
     } catch (_) {}
   }
 
-  function paintStep() {
+  function paintStep(entry) {
     const step = steps[index];
-    const planOffset = travel - (step.startTravel || 0);
-    if (Number.isFinite(planOffset) && planOffset !== 0) {
-      for (let i = index; i < steps.length; i += 1) {
-        steps[i].startTravel += planOffset;
-        if (steps[i].encounterX !== undefined) {
-          steps[i].encounterX += planOffset;
-          const encounter = encounterElements.get(i);
-          if (encounter) encounter.style.setProperty("--encounter-x", String(steps[i].encounterX));
-          if (goalElement && Number(goalElement.dataset.finalStep) === i) goalElement.style.setProperty("--goal-x", String(steps[i].encounterX + 360));
-        }
-      }
-    }
-    const chained = chainIntoStep;
-    chainIntoStep = false;
     const special = step.action !== "mouth";
     busy = false;
     awaitingPress = true;
     stepBest = 0;
+    liveInput = null;
+    step.poseProgress = 0;
+    step.cruiseEntry = entry || null;
+    step.cruiseStart = 0;
+    step.resumePose = null;
+    step.holdY = null;
+    step.poseStartY = heroY;
+    step.poseEndY = special ? dockHeight(step, index) : nextDockHeight(index);
+    stepInputChannels.clear();
     stepStrength = 1;
-    stepBaseTravel = travel;
+    restY = heroY;
     root.dataset.action = step.action;
-    root.dataset.state = special && !chained ? "approach" : "waiting";
+    root.dataset.state = "waiting";
     root.dataset.step = String(index + 1);
     root.dataset.completed = String(completed);
     actionDemo.dataset.demo = step.action;
-    if (special) {
-      heroApproach = 1;
-      updateHeroApproach();
-      if (!chained) {
-        later(function () {
-          if (root.dataset.state === "approach") root.dataset.state = "waiting";
-        }, 300);
-      }
-    }
-    setHeroVisual(hasStarted ? "waiting" : "ready");
+    const meta = actionMeta(step);
+    root.querySelector("#action-label").textContent = meta.label;
+    setHeroVisual(hasStarted ? "steady" : "ready");
     setProgress(0);
     updateEncounters();
   }
 
   function completeLevel() {
+    if (finished || disposed) return;
+    finished = true;
+    busy = true;
     root.dataset.state = "complete";
     root.dataset.completed = String(steps.length);
     completed = steps.length;
@@ -371,117 +447,310 @@
     root.querySelector("#complete-training-time").textContent = steps.length + " 段 · 有效训练 " + String(Math.floor(totalSeconds / 60)).padStart(2, "0") + ":" + String(totalSeconds % 60).padStart(2, "0");
 
     if (options.onComplete) {
-      options.onComplete();
+      options.onComplete(getMetrics());
     } else {
       root.querySelector("#complete-panel").hidden = false;
     }
     softChime();
   }
 
-  function showNextStep() {
+  function showNextStep(entry) {
+    if (ending || finished || disposed) return;
     if (shownIndex === index) return;
     shownIndex = index;
     index += 1;
     if (index >= steps.length) completeLevel();
-    else paintStep();
+    else paintStep(entry);
   }
 
   function moveDuringFeedback(duration, distance) {
-    if (feedbackFrame) window.cancelAnimationFrame(feedbackFrame);
-    let elapsed = 0;
-    let previous = performance.now();
-    const startTravel = travel;
-    function frame(now) {
-      if (!paused) {
-        elapsed += now - previous;
-        const ratio = Math.min(1, elapsed / duration);
-        const eased = ratio * ratio * (3 - 2 * ratio);
-        setTravel(startTravel + eased * (distance === undefined ? 90 : distance));
-      }
-      previous = now;
-      if (elapsed < duration) feedbackFrame = window.requestAnimationFrame(frame);
-    }
-    feedbackFrame = window.requestAnimationFrame(frame);
+    drift = { start: travel, distance: distance === undefined ? 90 : distance, elapsed: 0, duration: Math.max(1, duration) };
   }
 
-  function continueAfterEffects(step, action) {
+  function continueAfterEffects(step, entry, recoveryElapsed) {
+    const recoveryConsumed = step.action !== "mouth" && Number.isFinite(recoveryElapsed)
+      && recoveryElapsed >= (step.feedback + step.blank) * 1000;
+    // Short handoffs keep swimming; reserve the full animation for an actual
+    // feedback interval or the destination, where it can play without a flash.
+    const celebrate = index === steps.length - 1 || Boolean(step.feedback && !recoveryConsumed);
+    setHeroVisual(celebrate ? "complete" : "steady", celebrate);
     if (index === steps.length - 1) {
-      moveDuringFeedback(450, 160);
-      later(completeLevel, 450);
+      ending = true;
+      root.dataset.state = "discovery";
+      root.querySelector("#mission-discovery").hidden = false;
+      root.querySelector("#discovery-title").textContent = mission ? mission.discovery : "发现新的海底世界！";
+      if (goalElement) {
+        goalElement.classList.add("is-found", "is-near");
+        // The destination stays in world space instead of jumping ahead on completion.
+      }
+      if (step.action !== "mouth") moveDuringFeedback(reducedMotion ? 1 : 1600, 120);
+      later(completeLevel, reducedMotion ? 1700 : 2600);
       return;
     }
-    const next = steps[index + 1];
-    const canChain = next && action && action.active && canSatisfy(action, next.action);
-    if (canChain && (next.action === "mouth" || step.action === "mouth")) {
-      if (step.feedback) {
-        toast.classList.add("is-visible");
-        later(function () { toast.classList.remove("is-visible"); }, step.feedback * 1000);
-      }
-      chainIntoStep = true;
-      showNextStep();
+    if (recoveryConsumed) {
+      showNextStep(entry);
       return;
     }
     if (step.feedback) {
-      root.style.setProperty("--vault-duration", "900ms");
       root.dataset.state = "feedback";
-      moveDuringFeedback(900, 480);
-      later(function () { moveDuringFeedback(step.feedback * 1000 - 900, 90); }, 900);
-      toast.classList.add("is-visible");
       later(function () {
-        toast.classList.remove("is-visible");
-        if (step.blank) later(showNextStep, step.blank * 1000);
+        if (step.blank) { root.dataset.state = "blank"; later(showNextStep, step.blank * 1000); }
         else showNextStep();
       }, step.feedback * 1000);
     } else if (step.blank) {
       root.dataset.state = "blank";
       later(showNextStep, step.blank * 1000);
     } else {
-      if (step.action !== "mouth") {
-        const duration = step.exitDuration || 900;
-        root.style.setProperty("--vault-duration", Math.min(1100, duration) + "ms");
-        moveDuringFeedback(duration, step.exitDistance || 60);
-        later(showNextStep, duration);
-      } else {
-        later(showNextStep, 650);
-      }
+      showNextStep(entry);
     }
   }
 
-  function startVault() {
-    if (reducedMotion) return;
-    if (vaultAnimation) vaultAnimation.cancel();
-    if (recoveryAnimation) recoveryAnimation.cancel();
-    if (recoveryTimer) window.clearTimeout(recoveryTimer);
+  function encounterBounds(step) {
+    const bounds = step.scene && step.scene.bounds;
+    return bounds || { left: 0, right: 440, top: 0, bottom: 380 };
+  }
+
+  function heroNose() {
+    return { x: (heroWrap.offsetLeft + heroWrap.offsetWidth * .94) / designUnit,
+      y: (heroWrap.offsetTop + heroWrap.offsetHeight * .52) / designUnit };
+  }
+
+  function interactionPoint(step) {
+    return step.scene && step.scene.interaction || { x: encounterBounds(step).left, y: 30, gap: 44 };
+  }
+
+  function dockHeight(step, stepIndex) {
+    const interaction = interactionPoint(step), nose = heroNose();
+    const encounter = encounterElements.get(stepIndex);
+    const encounterTop = encounter ? encounter.offsetTop / designUnit : root.clientHeight / designUnit - 500;
+    const targetY = encounterTop + interaction.y - nose.y;
+    const minY = 100 - (heroWrap.offsetTop + heroWrap.offsetHeight * .11) / designUnit;
+    const maxY = root.clientHeight / designUnit - 105 - (heroWrap.offsetTop + heroWrap.offsetHeight * .91) / designUnit;
+    return Math.max(minY, Math.min(maxY, targetY));
+  }
+
+  function nextDockHeight(fromIndex) {
+    for (let next = fromIndex + 1; next < steps.length; next += 1) {
+      if (steps[next].action !== "mouth") return dockHeight(steps[next], next);
+    }
+    return 0;
+  }
+
+  function measureCrossing(motion) {
+    const encounter = encounterElements.get(motion.stepIndex);
+    const heroLeft = heroWrap.offsetLeft / designUnit;
+    const heroRight = heroNose().x;
+    const bounds = encounterBounds(motion.step);
+    const encounterTop = encounter ? encounter.offsetTop / designUnit : root.clientHeight / designUnit - 500;
+    const obstacleTop = encounterTop + bounds.top;
+    const obstacleBottom = encounterTop + bounds.bottom;
+    const heroTop = (heroWrap.offsetTop + heroWrap.offsetHeight * .11) / designUnit;
+    const heroBottom = (heroWrap.offsetTop + heroWrap.offsetHeight * .91) / designUnit;
+    motion.passage = motion.step.scene && motion.step.scene.passage || (motion.step.action === "resist" ? "over" : "through");
+    motion.target = Math.max(travel, motion.step.encounterX + bounds.right - heroLeft + 360);
+    motion.distance = Math.max(1, motion.target - motion.start);
+    motion.safeY = motion.passage === "over" ? Math.min(-65, obstacleTop - heroBottom - 58) : motion.passage === "under" ? Math.max(55, obstacleBottom + 58 - heroTop) : 0;
+    const topLimit = 100 - heroTop, bottomLimit = root.clientHeight / designUnit - heroBottom - 115;
+    motion.endY = nextDockHeight(motion.stepIndex);
+    motion.exitY = motion.passage === "over" ? Math.min(motion.safeY, motion.endY) : motion.passage === "under" ? Math.max(motion.safeY, motion.endY) : motion.endY;
+    motion.peakY = motion.passage === "over" ? Math.max(topLimit, Math.min(motion.safeY, motion.endY) - 110) : motion.passage === "under" ? Math.min(bottomLimit, Math.max(motion.safeY, motion.endY) + 110) : 0;
+    motion.clearDistance = Math.max(1, motion.distance - 305);
+    motion.takeoffTravel = Math.min(12, Math.max(0, motion.step.encounterX + bounds.left - motion.start - heroRight - 16));
+  }
+
+  function actionPose(step, ratio) {
+    ratio = Math.max(0, Math.min(1, ratio));
+    // Resistance is a stationary effort. Only accepted completion starts the
+    // separate traversal; visual prediction must never initiate a takeoff.
+    if (step.action === "resist") return Number.isFinite(step.holdY) ? step.holdY : step.poseStartY;
+    if (step.action === "mouth") {
+      const curved = ratio * ratio * (3 - 2 * ratio);
+      return step.poseStartY + (step.poseEndY - step.poseStartY) * curved;
+    }
+    const motion = { step: step, stepIndex: index, start: displayTravel };
+    measureCrossing(motion);
+    if (motion.passage === "through") return step.poseStartY - (reducedMotion ? 0 : 12 * Math.sin(Math.PI * ratio));
+    // Blowing retains its existing continuous environmental response.
+    const effort = Math.max(0, (ratio - .32) / .68);
+    const lift = effort * effort * (2 - effort);
+    return step.poseStartY + (motion.safeY - step.poseStartY) * lift;
+  }
+
+  function liveRatio(now, step, dt) {
+    // Input timestamps may repeat (the original keyboard emits 50ms ticks but
+    // rounds continuousSec to 100ms). Advance one presentation clock instead
+    // of restarting an extrapolation at every packet. Only onTick counts dose.
+    const age = liveInput ? Math.max(0, now - liveInput.time) : Infinity;
+    const horizon = 360;
+    const seconds = (step.poseProgress || 0) * step.hold;
+    const estimate = stepBest * step.hold + Math.min(horizon, age) / 1000;
+    const correction = Math.max(-.25, Math.min(.25, (estimate - seconds) / .3));
+    const freshness = age <= horizon ? 1 : Math.max(0, 1 - (age - horizon) / 120);
+    const next = seconds + dt / 1000 * (1 + correction) * freshness;
+    const ceiling = Math.min(step.hold, stepBest * step.hold + horizon / 1000);
+    step.poseProgress = Math.max(step.poseProgress || 0, Math.min(ceiling, next) / step.hold);
+    return step.poseProgress;
+  }
+
+  function cruisePose(step, ratio) {
+    // Ease only the short edges of a swim. A rounded final input packet can
+    // then finish the last fraction of a pixel without a visible camera jump.
+    const edge = Math.min(.06, .18 / step.hold);
+    const start = step.cruiseStart || 0, area = 1 - edge + edge * start / 2;
+    if (ratio < edge) return (start * ratio + (1 - start) * ratio * ratio / (2 * edge)) / area;
+    if (ratio > 1 - edge) return 1 - (1 - ratio) * (1 - ratio) / (2 * edge * area);
+    return (ratio - edge * (1 - start) / 2) / area;
+  }
+
+  function actionTangent(step, ratio) {
+    // Aim along the path, not the noisy difference between two rendered frames.
+    const a = Math.max(0, ratio - .0001), b = Math.min(1, ratio + .0001);
+    const span = (b - a) * step.hold * 1000 || 1;
+    return {
+      y: (actionPose(step, b) - actionPose(step, a)) / span,
+      x: step.action === "mouth" ? step.cruiseDistance * (cruisePose(step, b) - cruisePose(step, a)) / span : 0
+    };
+  }
+
+  // Monotone cubic segments share their tangent at every join. Unlike a row of
+  // separate smooth tweens, the middle waypoints never impose a fresh stop.
+  function track(points, at, firstSlope, lastSlope) {
+    const slopes = points.slice(1).map(function (p, i) { return (p[1] - points[i][1]) / (p[0] - points[i][0]); });
+    const tangent = points.map(function (_, i) {
+      if (i === 0) return Number.isFinite(firstSlope) ? Math.sign(slopes[0]) * Math.min(Math.abs(firstSlope), Math.abs(slopes[0]) * 3) : 0;
+      if (i === points.length - 1) return Number.isFinite(lastSlope) ? Math.sign(slopes[i - 1]) * Math.min(Math.abs(lastSlope), Math.abs(slopes[i - 1]) * 3) : 0;
+      return slopes[i - 1] * slopes[i] > 0 ? 2 / (1 / slopes[i - 1] + 1 / slopes[i]) : 0;
+    });
+    if (at <= points[0][0]) return points[0][1];
+    for (let i = 0; i < points.length - 1; i += 1) {
+      const a = points[i], b = points[i + 1];
+      if (at > b[0]) continue;
+      const span = b[0] - a[0], t = (at - a[0]) / span, t2 = t * t, t3 = t2 * t;
+      return (2 * t3 - 3 * t2 + 1) * a[1] + (t3 - 2 * t2 + t) * span * tangent[i] + (-2 * t3 + 3 * t2) * b[1] + (t3 - t2) * span * tangent[i + 1];
+    }
+    return points[points.length - 1][1];
+  }
+
+  function startVault(step) {
+    drift = null;
+    liveInput = null;
+    crossing = { step: step, stepIndex: index, start: displayTravel, elapsed: 0, lastTime: performance.now(), startY: heroY, startVelocityY: heroVelocityY };
+    measureCrossing(crossing);
+    crossing.duration = Math.max(2500, crossing.distance * 3, (Math.abs(crossing.endY - crossing.exitY) / 520 * 1500 + 250) / .36);
+    // Resistance begins its complete takeoff here, after the dose is accepted.
+    // Gain clearance in front of the obstacle before translating past it.
+    crossing.entry = crossing.passage !== "through" && Math.abs(crossing.safeY - heroY) > 18 ? .24 : 0;
+    if (crossing.entry) crossing.duration = Math.max(crossing.duration, Math.abs(crossing.safeY - heroY) / 650 * 1500 / crossing.entry);
+    // Recovery begins when the held action succeeds. Play the passage during
+    // that window; do not append the same recovery as a second stationary wait.
+    // Training input remains locked for the whole passage, including recovery.
+    crossing.duration = Math.max(crossing.duration, (step.feedback + step.blank) * 1000);
+    const next = steps[index + 1];
+    // A direct swim follows the same forward speed, instead of braking to zero
+    // and then accelerating again. Recovery has finished before this handoff.
+    crossing.exitSpeed = next && next.action === "mouth"
+      ? next.cruiseDistance / (next.hold * 1000 * (1 - Math.min(.06, .18 / next.hold) / 2)) : 0;
     root.classList.add("is-vaulting");
     vaultSteps.push(index + 1);
-    const animation = heroWrap.animate([
-      { transform: "translate(0, 0) rotate(-2deg)", offset: 0 },
-      { transform: "translate(calc(35 * var(--du)), calc(-70 * var(--du))) rotate(-8deg)", offset: 0.18 },
-      { transform: "translate(calc(170 * var(--du)), calc(-320 * var(--du))) rotate(-12deg)", offset: 0.46 },
-      { transform: "translate(calc(210 * var(--du)), calc(-295 * var(--du))) rotate(6deg)", offset: 0.66 },
-      { transform: "translate(calc(150 * var(--du)), calc(-60 * var(--du))) rotate(2deg)", offset: 0.86 },
-      { transform: "translate(calc(210 * var(--du)), 0) rotate(0deg)", offset: 1 },
-    ], { duration: 900, easing: "linear", fill: "forwards" });
-    animation.id = "heroVault";
-    vaultAnimation = animation;
-    animation.onfinish = function () {
-      root.classList.remove("is-vaulting");
-      if (vaultAnimation === animation) vaultAnimation = null;
-      recoveryTimer = window.setTimeout(function () {
-        recoveryAnimation = heroWrap.animate([
-          { transform: "translate(calc(210 * var(--du)), 0) rotate(0deg)" },
-          { transform: "translate(0, 0) rotate(-1deg)" },
-        ], { duration: 800, easing: "ease-in-out", fill: "forwards" });
-        recoveryAnimation.onfinish = function () {
-          if (recoveryAnimation) recoveryAnimation.cancel();
-          recoveryAnimation = null;
-        };
-      }, 400);
-    };
-    animation.oncancel = function () {
-      root.classList.remove("is-vaulting");
-      if (vaultAnimation === animation) vaultAnimation = null;
-    };
+    // Save the body-flip celebration until the dolphin is clear of the obstacle.
+    setHeroVisual(crossing.passage === "over" ? "focus" : crossing.passage === "under" ? "sustain" : "steady");
+  }
+
+  function startMotionLoop() {
+    let previous = performance.now();
+    let lastSceneryPaint = -Infinity;
+    function smooth(value) {
+      value = Math.max(0, Math.min(1, value));
+      return value * value * value * (value * (value * 6 - 15) + 10);
+    }
+    function frame(now) {
+      if (disposed) return;
+      const dt = Math.max(0, Math.min(80, now - previous));
+      previous = now;
+      if (!paused) {
+        const previousY = heroY, previousTravel = displayTravel;
+        idleTime += dt;
+        let movingPose = false;
+        let tangent = null;
+        if (crossing) {
+          const motion = crossing;
+          // Start at accepted completion, not at the preceding RAF timestamp.
+          // Pausing resets this clock, so recovery never includes paused time.
+          motion.elapsed += Math.max(0, Math.min(80, now - motion.lastTime));
+          motion.lastTime = now;
+          const phase = Math.max(0, Math.min(1, motion.elapsed / motion.duration));
+          const worldPoints = [[0, 0]];
+          if (motion.entry) worldPoints.push([motion.entry, motion.takeoffTravel]);
+          worldPoints.push([.64, motion.clearDistance], [1, motion.distance]);
+          setTravel(motion.start + track(worldPoints, phase, undefined, motion.exitSpeed * motion.duration));
+          displayTravel = travel;
+          if (motion.passage === "through") {
+            heroY = motion.startY + (motion.endY - motion.startY) * smooth(phase) - (reducedMotion ? 0 : 45) * Math.pow(Math.sin(Math.PI * phase), 2);
+          } else {
+            const posePoints = [[0, motion.startY]];
+            if (motion.entry) posePoints.push([motion.entry, motion.safeY]);
+            posePoints.push([motion.entry ? .39 : .27, motion.peakY], [.64, motion.exitY], [1, motion.endY]);
+            heroY = track(posePoints, phase, motion.startVelocityY * motion.duration);
+          }
+          movingPose = true;
+          if (phase >= 1) {
+            const remainingFrame = Math.max(0, motion.elapsed - motion.duration);
+            displayTravel = motion.target;
+            crossing = null;
+            heroY = motion.endY;
+            restY = heroY;
+            idleTime = 0;
+            root.classList.remove("is-vaulting");
+            continueAfterEffects(motion.step, motion.exitSpeed ? { time: now, speed: motion.exitSpeed } : null, motion.elapsed);
+            if (motion.exitSpeed) {
+              acceptPendingInput();
+              const next = steps[index];
+              if (!busy && next.action === "mouth" && root.dataset.state === "active") {
+                // A crossing may end between RAF timestamps. Render the rest
+                // of this frame as the held swim, without crediting its dose.
+                const ratio = liveRatio(now, next, remainingFrame);
+                displayTravel = Math.max(displayTravel, next.startTravel + next.cruiseDistance * cruisePose(next, ratio));
+                heroY = actionPose(next, ratio);
+                restY = heroY;
+                tangent = actionTangent(next, ratio);
+              }
+            }
+          }
+        } else if (drift) {
+          drift.elapsed += dt;
+          setTravel(drift.start + drift.distance * smooth(drift.elapsed / drift.duration));
+          displayTravel = travel;
+          if (drift.elapsed >= drift.duration) drift = null;
+        } else if (!busy && root.dataset.state === "active" && steps[index]) {
+          const step = steps[index], ratio = liveRatio(now, step, dt);
+          if (step.action === "mouth") displayTravel = Math.max(displayTravel, step.startTravel + step.cruiseDistance * cruisePose(step, ratio));
+          heroY = actionPose(step, ratio);
+          if (step.resumePose) {
+            const blend = Math.min(1, Math.max(0, (now - step.resumePose.time) / 240));
+            heroY += step.resumePose.offset * (1 - smooth(blend));
+            if (blend >= 1) step.resumePose = null;
+          }
+          tangent = actionTangent(step, ratio);
+          restY = heroY;
+          movingPose = true;
+        } else {
+          const idleY = restY + (reducedMotion ? 0 : Math.sin(idleTime / 850) * 3);
+          heroY += (idleY - heroY) * (1 - Math.exp(-dt / 180));
+        }
+        const verticalSpeed = tangent ? tangent.y : dt ? (heroY - previousY) / dt : 0;
+        heroVelocityY = verticalSpeed;
+        const horizontalSpeed = tangent ? tangent.x : dt ? Math.max(0, displayTravel - previousTravel) / dt : 0;
+        const targetTilt = reducedMotion ? 0 : movingPose ? Math.max(-32, Math.min(32, Math.atan2(verticalSpeed, horizontalSpeed + .25) * 180 / Math.PI)) : Math.sin(idleTime / 900) * 1.2;
+        heroTilt += (targetTilt - heroTilt) * (1 - Math.exp(-dt / 65));
+        root.style.setProperty("--travel", displayTravel.toFixed(3));
+        root.style.setProperty("--background-travel", (displayTravel % backgroundSpan).toFixed(3));
+        root.style.setProperty("--hero-y", heroY.toFixed(3));
+        root.style.setProperty("--hero-tilt", heroTilt.toFixed(3));
+        if (now - lastSceneryPaint > 90) { updateEncounters(); lastSceneryPaint = now; }
+      }
+      motionFrame = window.requestAnimationFrame(frame);
+    }
+    motionFrame = window.requestAnimationFrame(frame);
   }
 
   function resolveStep(action) {
@@ -490,53 +759,82 @@
     completed += 1;
     stepBest = 0;
     const step = steps[index];
-    const meta = actionMeta(step);
     step.resolved = true;
+    const resolvedEncounter = encounterElements.get(index);
+    if (resolvedEncounter && window.EncounterScenes) window.EncounterScenes.resolve(resolvedEncounter);
     root.dataset.state = "resolved";
     root.dataset.completed = String(completed);
-    setTravel(stepBaseTravel + actionDistance(step, 1, stepStrength));
+    // Distance has already accumulated from accepted input; no strength-based position reset.
     setProgress(1, true);
-    setHeroVisual(step.action !== "mouth" ? "complete" : meta.visual);
-    if (step.action !== "mouth") startVault();
+    setHeroVisual(actionVisual(step));
     softChime();
-    continueAfterEffects(step, action);
+    if (step.action !== "mouth") startVault(step);
+    else {
+      // The last live sample reaches the next subject as part of this swim.
+      // There is no catch-up camera tween or separate vertical docking phase.
+      displayTravel = step.endTravel;
+      heroY = step.poseEndY;
+      restY = heroY;
+      liveInput = null;
+      continueAfterEffects(step);
+    }
   }
 
   function beginAction(action, offsetSec) {
     eventLog.push({ type: "begin", id: action.id, state: root.dataset.state, busy: busy, sec: action.continuousSec });
     const continuing = !awaitingPress && root.dataset.state === "active";
-    const meta = actionMeta(steps[index]);
     const requestedOffset = continuing ? -stepBest * steps[index].hold : Number(offsetSec);
     inputOffsetSec = requestedOffset || 0;
     awaitingPress = false;
     hasStarted = true;
-    setHeroVisual(meta.visual, !continuing);
+    root.dataset.state = "active";
+    const now = performance.now(), step = steps[index];
+    if (step.action === "mouth" && !step.poseProgress && !stepBest) {
+      // Only an input arriving at the handoff inherits the exit speed.
+      // A later press starts from rest and never creates automatic cruising.
+      step.cruiseStart = step.cruiseEntry && now - step.cruiseEntry.time <= 100 ? 1 : 0;
+    }
+    step.cruiseEntry = null;
+    liveInput = { stepIndex: index, time: now };
+    if (step.action === "resist") {
+      step.holdY = heroY;
+      step.resumePose = null;
+    } else {
+      step.resumePose = { time: now, offset: heroY - actionPose(step, step.poseProgress || 0) };
+    }
+    if (actualActions[action.id] && !stepInputChannels.has(action.id)) {
+      actualActions[action.id].count += 1;
+      stepInputChannels.add(action.id);
+    }
+    inputSources.add(action.source || "unspecified");
+    setHeroVisual(actionVisual(steps[index]));
   }
 
   function onStart(event) {
     eventLog.push({ type: "start", id: event.detail.action.id, state: root.dataset.state, busy: busy, sec: event.detail.action.continuousSec });
-    if (paused) return;
-    if (!canSatisfy(event.detail.action, steps[index].action)) return;
+    if (paused || ending || finished || disposed) return;
     if (busy) {
-      pendingAction = event.detail.action;
+      if (event.detail.action.active) pendingAction = Object.assign({}, event.detail.action);
       return;
     }
+    if (!canSatisfy(event.detail.action, steps[index].action)) return;
     beginAction(event.detail.action, 0);
   }
 
   function onTick(event) {
     eventLog.push({ type: "tick", id: event.detail.action.id, state: root.dataset.state, busy: busy, sec: event.detail.action.continuousSec });
-    if (paused) return;
+    if (eventLog.length > 120) eventLog.splice(0, eventLog.length - 80);
+    if (paused || ending || finished || disposed) return;
     const action = event.detail.action;
-    if (!canSatisfy(action, steps[index].action)) return;
     if (busy) {
-      if (action.active) pendingAction = action;
+      if (action.active) pendingAction = Object.assign({}, action);
       return;
     }
+    if (!canSatisfy(action, steps[index].action)) return;
     if (awaitingPress) {
       if (!action.active) return;
-      // A key held during approach starts here, with its earlier hold time
-      // discounted. No release/re-press and no instant completion.
+      // A key held during the previous passage/rest starts here, with that
+      // earlier hold time discounted. No release/re-press is required.
       beginAction(action, action.continuousSec);
     }
     if (!action.active || awaitingPress) return;
@@ -546,15 +844,21 @@
       inputOffsetSec = action.continuousSec - stepBest * steps[index].hold;
       elapsed = Math.max(0, action.continuousSec - inputOffsetSec);
     }
-    const ratio = Math.min(1, elapsed / steps[index].hold);
+    // Subtracting a carried continuousSec baseline can leave 6 seconds as
+    // 5.999999999999999. Do not require another hardware sample at that edge.
+    const ratio = elapsed + 0.000001 >= steps[index].hold ? 1 : Math.min(1, elapsed / steps[index].hold);
+    const sampleTime = performance.now();
+    liveInput = { stepIndex: index, time: sampleTime };
     if (ratio >= stepBest) {
+      const gainedRatio = ratio - stepBest;
+      const acceptedSeconds = gainedRatio * steps[index].hold;
+      if (actualActions[action.id]) actualActions[action.id].seconds += acceptedSeconds;
       stepBest = ratio;
       stepStrength = Math.max(0, Math.min(1, Number(action.strength) || 0));
-      if (steps[index].action === "mouth") {
-        heroApproach = Math.max(heroApproach, ratio);
-        updateHeroApproach();
-      }
-      setTravel(stepBaseTravel + actionDistance(steps[index], ratio, stepStrength));
+      const step = steps[index];
+      // Work beside the target, then traverse it only after its full training dose.
+      const fullDistance = step.action === "mouth" ? step.cruiseDistance : 0;
+      if (fullDistance) setTravel(step.startTravel + ratio * fullDistance);
       setProgress(ratio);
     }
     if (performance.now() - lastTrail > 170) {
@@ -566,11 +870,14 @@
 
   function onEnd(event) {
     eventLog.push({ type: "end", id: event.detail.action.id, state: root.dataset.state, busy: busy, sec: event.detail.action.continuousSec });
-    if (paused || !canSatisfy(event.detail.action, steps[index].action)) return;
+    if (paused || ending || finished || disposed) return;
     if (busy) {
-      pendingAction = null;
+      if (pendingAction && pendingAction.id === event.detail.action.id) pendingAction = null;
+      const active = event.detail.snapshot && event.detail.snapshot.active;
+      if (active && active.active) pendingAction = Object.assign({}, active);
       return;
     }
+    if (!canSatisfy(event.detail.action, steps[index].action)) return;
     const replacement = event.detail.snapshot && event.detail.snapshot.active;
     if (replacement && replacement.active && canSatisfy(replacement, steps[index].action)) {
       inputOffsetSec = -stepBest * steps[index].hold;
@@ -578,6 +885,10 @@
       return;
     }
     root.dataset.state = "waiting";
+    liveInput = null;
+    steps[index].cruiseEntry = null;
+    restY = heroY;
+    idleTime = 0;
     awaitingPress = true;
     setHeroVisual("waiting");
     setProgress(stepBest);
@@ -590,7 +901,20 @@
     root.querySelector("#back-button").addEventListener("click", function () {
       if (options.onExit) options.onExit();
     });
+    root.querySelector("#resume-button").addEventListener("click", function () { setPaused(false); });
 
+  }
+
+  function acceptPendingInput() {
+    if (!paused && !ending && !finished && root.dataset.state === "waiting" && pendingAction) {
+      const action = pendingAction;
+      pendingAction = null;
+      if (action.active && canSatisfy(action, steps[index].action)) {
+        // Exclude time held during the crossing/rest from the next action.
+        beginAction(action, Number(action.continuousSec) || 0);
+        onTick({ detail: { action: action } });
+      }
+    }
   }
 
   document.title = "第" + LEVEL_ID + "关 · " + LEVEL.title;
@@ -601,33 +925,17 @@
 
   const stateObserver = new MutationObserver(function () {
     stateChangedAt = performance.now();
-    if (root.dataset.state === "waiting" && pendingAction) {
-      const action = pendingAction;
-      pendingAction = null;
-      beginAction(action, 0);
-      onTick({ detail: { action: action } });
-    }
+    acceptPendingInput();
   });
   stateObserver.observe(root, { attributes: true, attributeFilter: ["data-state"] });
-  const stateWatchdog = window.setInterval(function () {
-    if (paused) return;
-    const age = performance.now() - stateChangedAt;
-    const state = root.dataset.state;
-    if (state === "approach" && age > 1500) {
-      busy = false;
-      root.dataset.state = "waiting";
-    } else if (state === "resolved" && age > 1800) {
-      showNextStep();
-    } else if (state === "feedback" && age > steps[index].feedback * 1000 + steps[index].blank * 1000 + 1800) {
-      showNextStep();
-    } else if (state === "blank" && age > steps[index].blank * 1000 + 1500) {
-      showNextStep();
-    }
-  }, 400);
-
+  refreshGeometry();
   buildEncounters();
   buildGoal();
   buildEnvironment();
+  setTravel(0);
+  startMotionLoop();
+  const resizeObserver = new ResizeObserver(function () { if (!disposed) refreshGeometry(); });
+  resizeObserver.observe(root);
   bindControls();
   paintStep();
   setHeroVisual("ready", true);
@@ -638,6 +946,10 @@
   }
 
   const api = {
+    pause: function (reason) { setPaused(true, reason); },
+    resume: function () { setPaused(false); },
+    setPaused: setPaused,
+    getMetrics: getMetrics,
     probe: function () {
       return {
         level: LEVEL_ID,
@@ -648,34 +960,51 @@
         state: root.dataset.state,
         progress: (completed + stepBest) / steps.length,
         travel: travel,
+        displayTravel: displayTravel,
+        heroY: heroY,
+        heroTilt: heroTilt,
+        crossing: Boolean(crossing),
+        approaching: false,
+        passage: steps[index] && steps[index].scene ? steps[index].scene.passage : null,
+        sceneKind: steps[index] && steps[index].scene ? steps[index].scene.kind : null,
+        interaction: steps[index] && steps[index].scene ? interactionPoint(steps[index]) : null,
+        approachY: restY,
+        dockY: steps[index] && steps[index].action !== "mouth" ? dockHeight(steps[index], index) : null,
+        landingY: crossing ? crossing.endY : nextDockHeight(index),
+        crossingTarget: crossing ? crossing.target : null,
         backgroundTravel: Number(root.style.getPropertyValue("--background-travel") || 0),
         started: hasStarted,
         heroVisual: activeVisual,
         paused: paused,
+        pauseReason: pauseReason,
+        metrics: getMetrics(),
         strength: stepStrength,
         awaitingPress: awaitingPress,
         busy: busy,
         inputOffsetSec: inputOffsetSec,
         stateAgeMs: Math.round(performance.now() - stateChangedAt),
         eventLog: eventLog.slice(-12),
-        vaulting: Boolean(vaultAnimation && vaultAnimation.playState === "running"),
+        vaulting: Boolean(crossing),
         vaultSteps: vaultSteps.slice(),
         encounterCount: encounterElements.size,
       };
     },
     teardown: function () {
-      window.clearInterval(stateWatchdog);
+      disposed = true;
       stateObserver.disconnect();
+      resizeObserver.disconnect();
       document.removeEventListener("actioninputstart", onStart);
       document.removeEventListener("actioninputtick", onTick);
       document.removeEventListener("actioninputend", onEnd);
-      timers.forEach(function (timer) { window.clearTimeout(timer); });
+      timers.forEach(function (timer) { window.clearTimeout(timer.id); });
       timers.clear();
-      if (feedbackFrame) window.cancelAnimationFrame(feedbackFrame);
-      if (vaultAnimation) vaultAnimation.cancel();
-      if (recoveryAnimation) recoveryAnimation.cancel();
-      if (recoveryTimer) window.clearTimeout(recoveryTimer);
+      if (motionFrame) window.cancelAnimationFrame(motionFrame);
+      crossing = null;
+      liveInput = null;
+      drift = null;
       heroVideos.forEach(function (video) { video.pause(); });
+      pausedAnimations.forEach(function (animation) { animation.cancel(); });
+      if (audioContext) audioContext.close().catch(function () {});
       if (music) music.pause();
       if (window.Level01 === api) window.Level01 = null;
     },

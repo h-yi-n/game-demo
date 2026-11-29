@@ -144,7 +144,7 @@
   function prefersReducedMotion() {
     return window.matchMedia("(prefers-reduced-motion: reduce)").matches;
   }
-  /* 切屏：把刚离开的那屏克隆一份盖在最上层淡出，新屏在底下照常播入场动画。
+  /* 切屏：保留旧画面的静态副本淡出，新屏在底下照常播入场动画。
      不这么做的话 innerHTML 一换旧屏立刻消失，中间必然露出 .stage 的深蓝底色，
      就是"先跳一个纯色界面"。 */
   function crossfadeOut(oldScreen) {
@@ -156,13 +156,32 @@
     const ghost = oldScreen.cloneNode(true);
     ghost.classList.add("screen-ghost");
     ghost.setAttribute("aria-hidden", "true");
-    /* 拷贝出来的 <video> 是新元素，会带着 autoplay 重新起播、再解一路。
-       叠影只活 160ms，让它停住显示 poster 就够了——这段视频动得很慢，
-       第 0 帧和当前帧差不到 1%，看不出换了画面。 */
+    ghost.inert = true;
+    ghost.removeAttribute("id");
+    ghost.querySelectorAll("[id]").forEach(function (element) { element.removeAttribute("id"); });
+    // A ghost is only a picture. Snapshot loaded video frames before attaching
+    // it, so no cloned player fetches media or flashes back to its poster.
+    const oldVideos = oldScreen.querySelectorAll("video");
     const ghostVideos = ghost.querySelectorAll("video");
     for (let i = 0; i < ghostVideos.length; i += 1) {
-      ghostVideos[i].removeAttribute("autoplay");
-      ghostVideos[i].pause();
+      const source = oldVideos[i];
+      const picture = document.createElement(source.readyState >= 2 ? "canvas" : "img");
+      picture.className = ghostVideos[i].className;
+      picture.style.cssText = ghostVideos[i].style.cssText;
+      picture.hidden = source.hidden;
+      picture.setAttribute("aria-hidden", "true");
+      if (picture.tagName === "CANVAS") {
+        picture.width = Math.min(1600, source.videoWidth);
+        picture.height = Math.round(picture.width * source.videoHeight / source.videoWidth);
+        picture.getContext("2d").drawImage(source, 0, 0, picture.width, picture.height);
+      } else if (source.poster) {
+        picture.src = source.poster;
+        picture.alt = "";
+      }
+      source.pause();
+      ghostVideos[i].removeAttribute("src");
+      ghostVideos[i].querySelectorAll("source").forEach(function (element) { element.remove(); });
+      ghostVideos[i].replaceWith(picture);
     }
     root.appendChild(ghost);
 
@@ -286,6 +305,7 @@
         });
       });
     }
+    const metrics = window.LevelRunner && window.LevelRunner.getMetrics ? window.LevelRunner.getMetrics() : null;
     window.SaveStore.recordCompletion({
       seaIndex: seaIndex,
       levelIndex: levelIndex,
@@ -293,7 +313,9 @@
       level: levelConfig ? levelConfig.title : "",
       stars: 3,
       durationSec: levelConfig ? levelConfig.rounds.flat().reduce(function (sum, token) { return sum + Number(token.slice(1)); }, 0) : 0,
-      actions: actionSummary,
+      actions: metrics ? metrics.actualActions : actionSummary,
+      elapsedSec: metrics ? metrics.elapsedSeconds : null,
+      source: window.InputCompatibility ? window.InputCompatibility.source() : "unknown",
     });
     progress = window.SaveStore.getActive().data;
 
@@ -372,6 +394,7 @@
   function handleClick(event) {
     const button = event.target.closest("button");
     if (!button || button.disabled) return;
+    if (button.dataset.action === "cancel-calibration") { pendingLevel = null; clearOverlay(); return; }
 
     if (button.dataset.nav) {
       navigate(button.dataset.nav);
@@ -556,8 +579,7 @@
     },
     resetProgress: function () {
       window.SaveStore.resetActive();
-      progress = defaultProgress();
-      saveProgress();
+      progress = window.SaveStore.getActive().data;
       navigate("c1");
     },
   };

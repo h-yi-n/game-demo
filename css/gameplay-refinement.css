@@ -1,0 +1,43 @@
+/* A single camera and hero pose; foreground terrain stays rooted in the seabed. */
+.level-stage .hero-wrap,
+.level-stage[data-action][data-state] .hero-wrap {
+  left:calc(160 * var(--du));top:calc(340 * var(--du));
+  width:calc(360 * var(--du));height:calc(360 * var(--du));
+  margin:0;animation:none!important;transition:none;
+  transform:translateY(calc(var(--hero-y,0) * var(--du))) rotate(calc(var(--hero-tilt,0) * 1deg));
+}
+.level-stage .journey{top:calc(35 * var(--du))}
+.level-stage .encounter{width:calc(440 * var(--du));height:calc(380 * var(--du));bottom:calc(120 * var(--du));transition:opacity .3s}
+.level-stage[data-level] .encounter__scene{transform:none;filter:none}
+.level-stage .encounter__scene::before,.level-stage .encounter::after{display:none}
+.level-stage{--terrain-height:526;--terrain-top:-66;--terrain-foot:17}
+.level-stage[data-level="4"],.level-stage[data-level="5"],.level-stage[data-level="6"]{--terrain-height:489;--terrain-top:-4;--terrain-foot:24}
+.level-stage[data-level="7"],.level-stage[data-level="8"],.level-stage[data-level="9"]{--terrain-height:638;--terrain-top:-113;--terrain-foot:25}
+.level-stage .encounter__terrain{position:absolute;left:0;top:calc(var(--terrain-top) * var(--du));width:100%;height:calc(var(--terrain-height) * var(--du));object-fit:fill;pointer-events:none}
+.level-stage .encounter__ground{position:absolute;left:-12%;bottom:calc(-12 * var(--du));width:124%;height:calc(60 * var(--du));opacity:.85;fill:var(--ground-color,#5b9bba)}
+.level-stage[data-level="4"],.level-stage[data-level="5"],.level-stage[data-level="6"]{--ground-color:#236d7b}
+.level-stage[data-level="7"],.level-stage[data-level="8"],.level-stage[data-level="9"]{--ground-color:#494e94}
+.level-stage .encounter--resist .encounter__scene>img{display:none}
+.level-stage .encounter--resist .encounter__terrain{opacity:1;transform:none;filter:none}
+.level-stage .encounter__ground{display:none}
+.level-stage .encounter--blow .encounter__terrain{height:calc(110 * var(--du));top:auto;bottom:calc(var(--terrain-foot) * -1 * var(--du));opacity:1;filter:saturate(.8)}
+.level-stage[data-level] .encounter--blow .encounter__scene>img{height:calc(330 * var(--du));width:calc(190 * var(--du));left:calc(32 * var(--du));bottom:calc(12 * var(--du));object-fit:fill;clip-path:none;transform-origin:50% 100%;opacity:1;animation:none;transform:translateX(calc(var(--action-progress,0) * -90 * var(--du))) rotate(calc(var(--action-progress,0) * -65deg));transition:transform .16s linear}
+.level-stage[data-level] .encounter--blow .encounter__scene>img:nth-of-type(even){left:calc(220 * var(--du));transform:translateX(calc(var(--action-progress,0) * 90 * var(--du))) rotate(calc(var(--action-progress,0) * 65deg))}
+.level-stage[data-level] .encounter--blow .encounter__scene>img:nth-of-type(3){left:calc(135 * var(--du));height:calc(290 * var(--du));opacity:calc(1 - var(--action-progress,0));transform:scaleY(calc(1 - var(--action-progress,0) * .8))}
+.level-stage .world__layer--back{opacity:.55;filter:saturate(.75)}
+.level-stage .world__layer--front{opacity:.85}
+.level-stage .hero-state{transition:opacity .08s linear}
+.level-stage .level-goal{transition:opacity .55s;}
+.level-stage .action-demo{background:transparent!important;border:0}
+.level-stage .action-demo .mouth-action-icon{display:none;position:absolute;inset:0;width:100%;height:100%;transform:none;fill:none;stroke:white;stroke-width:4;stroke-linecap:round;stroke-linejoin:round}
+.level-stage .action-demo[data-demo="mouth"] [data-mouth-icon="mouth"],
+.level-stage .action-demo[data-demo="resist"] [data-mouth-icon="resist"],
+.level-stage .action-demo[data-demo="blow"] [data-mouth-icon="blow"]{display:block}
+.level-stage .action-demo .prep-lips{fill:rgba(255,255,255,.1)}
+.level-stage .mission-discovery{display:none}
+.level-stage .blow-stream{left:calc(430 * var(--du));top:calc(430 * var(--du));width:calc(400 * var(--du));height:calc(160 * var(--du))}
+/* 返回键使用页面的 1440×900 坐标，独立于关卡的 1600×900 运动尺度。 */
+.level-stage .level-back{left:calc(47 / 1440 * 100%);top:calc(793 / 900 * 100%);width:calc(70 / 1440 * 100%);height:calc(70 / 900 * 100%)}
+.level-stage .level-back svg{width:calc(33 / 70 * 100%);height:calc(33 / 70 * 100%)}
+/* Quiet planted scenery; only interactive leaves bend, with their roots fixed. */
+.level-stage .flora--seaweed{animation:none;transform:none;will-change:auto}

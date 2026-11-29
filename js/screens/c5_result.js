@@ -1,8 +1,7 @@
 (function () {
   "use strict";
 
-  /* 星级判定尚未接入，本轮所有关卡先模拟三星。
-     后续只替换这个值，下面的 is-earned / is-missed 状态已经预留。 */
+  /* 星星表示完成关卡，不评估动作质量。 */
   const EARNED_STARS = 3;
   const STAR_PATH =
     "M32 3.8 L40.6 23.8 L62.3 25.6 L45.7 39.7 L50.7 60.9 " +
@@ -68,8 +67,9 @@
           ? ""
           : "autoplay";
         const summary = trainingSummary(seaIndex, levelIndex);
-        let destination = window.SeaUI.seaCode(context.targetSea) + " 关卡选择";
-        if (context.allComplete) destination = "C2 主界面";
+        const destination = context.allComplete ? "返回海域" : context.targetSea !== seaIndex ? "下一片海域" : "继续";
+        const metrics = context.metrics || (window.Level01 && window.Level01.getMetrics ? window.Level01.getMetrics() : null);
+        const seconds = metrics ? Math.round(metrics.activeSeconds) : summary.seconds;
         return `
           <div class="sea-result-backdrop" aria-hidden="true"><img src="assets/海域${seaIndex + 1}底图.png" alt=""></div>
           <video
@@ -89,7 +89,7 @@
             aria-modal="true"
             aria-labelledby="result-${seaIndex + 1}-${levelIndex + 1}-title"
             data-earned-stars="${EARNED_STARS}"
-            data-training-seconds="${summary.seconds}"
+            data-training-seconds="${seconds}"
           >
             <h2
               class="sea-result-card__title"
@@ -104,7 +104,7 @@
             <div class="sea-result-card__actions" aria-label="三项训练均已完成">
               <span>抿嘴 <i>✓</i></span><span>抗阻 <i>✓</i></span><span>吹气 <i>✓</i></span>
             </div>
-            <p class="sea-result-card__time">${summary.count} 段 · 有效训练 ${formatSeconds(summary.seconds)}</p>
+            <p class="sea-result-card__time">${summary.count} 段 · 有效训练 ${formatSeconds(seconds)}</p>
             <p class="visually-hidden">继续后前往：${destination}</p>
           </section>
           <button
@@ -112,7 +112,7 @@
             type="button"
             data-action="continue-result"
             aria-label="继续，前往${destination}"
-          ></button>
+          ><span class="sea-result-continue-label">${destination} →</span></button>
         `;
       },
     };

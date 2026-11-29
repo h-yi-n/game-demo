@@ -1,0 +1,5 @@
+/* Alpha-only edge inset preserves pale bellies and highlights inside each illustration. */
+.cutout-defs{position:absolute;pointer-events:none;overflow:hidden}
+.character-stage>img{filter:url(#cutout-large)}
+.coll-thumb img,.story-creature,.level-goal img{filter:url(#cutout-small)}
+.coll-cell.is-undiscovered .coll-thumb img{filter:url(#cutout-small) saturate(0)}

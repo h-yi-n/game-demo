@@ -1,0 +1,1 @@
+.calibration-action::after{content:"";display:block;height:4px;transform:scaleX(var(--input-progress,0));transform-origin:left;background:white;border-radius:3px}

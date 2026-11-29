@@ -2,21 +2,26 @@
   "use strict";
 
   let leaving = false;
+  let leaveTimer = null;
 
   function teardown() {
     document.removeEventListener("click", onLevelClick, false);
+    window.clearTimeout(leaveTimer);
+    leaveTimer = null;
     leaving = false;
   }
 
   function mount() {
     teardown();
+    const root = document.querySelector("#screen-root > .scr-c3:not(.screen-ghost)");
+    if (!root) return;
     document.addEventListener("click", onLevelClick, false);
-    window.SeaUI.bindRingFocus(document.querySelector(".scr-c3"));
+    window.SeaUI.bindRingFocus(root);
   }
 
   function leave(ring, seaIndex, levelIndex) {
     if (leaving) return;
-    const scr = document.querySelector(".scr-c3");
+    const scr = ring.closest(".scr-c3");
     if (!scr) {
       window.App.startLevel(seaIndex, levelIndex);
       return;
@@ -32,22 +37,22 @@
     );
     if (!(ms > 0)) ms = 240;
 
-    window.setTimeout(function () {
-      teardown();
-      window.App.startLevel(seaIndex, levelIndex);
-      /* 万一没打开（关卡未解锁等），把画面恢复原样，不要停在退场态 */
-      if (window.App.getCurrentOverlay() !== "l2") {
-        scr.classList.remove("is-leaving");
-        ring.classList.remove("is-focus");
-        mount();
+    leaveTimer = window.setTimeout(function () {
+      leaveTimer = null;
+      if (scr.isConnected && window.App.getScreen() === window.SeaUI.seaScreenId(seaIndex) && !window.App.getCurrentOverlay()) {
+        window.App.startLevel(seaIndex, levelIndex);
       }
+      /* 校准关闭后直接回到可交互的圆环，不保留退场态或移除点击监听。 */
+      scr.classList.remove("is-leaving");
+      ring.classList.remove("is-focus");
+      leaving = false;
     }, ms);
   }
 
   function onLevelClick(event) {
     const ring =
       event.target.closest && event.target.closest(".c3-ring[data-c3-level]");
-    if (!ring || ring.disabled) return;
+    if (!ring || ring.disabled || ring.closest(".screen-ghost") || window.App.getCurrentOverlay()) return;
     const seaIndex = Number(ring.dataset.c3Sea);
     const levelIndex = Number(ring.dataset.c3Level);
     if (
@@ -64,6 +69,7 @@
     ) {
       return;
     }
+    if (!window.App.isLevelUnlocked(seaIndex, levelIndex)) return;
     leave(ring, seaIndex, levelIndex);
   }
 
@@ -92,7 +98,7 @@
         const unlocked = App.isLevelUnlocked(seaIndex, levelIndex);
         const cleared = App.isLevelCleared(seaIndex, levelIndex);
         const number = String(levelIndex + 1).padStart(2, "0");
-        const visualLevelId = seaIndex * 3 + levelIndex + 1;
+        const preview = window.SeaUI.levelPreview(seaIndex, levelIndex);
         const levelConfig = (window.GameLevelConfigs || []).find(function (item) { return item.sea === seaIndex && item.level === levelIndex; });
         const levelTitle = levelConfig ? levelConfig.title : "第 " + (levelIndex + 1) + " 关";
         const state = !unlocked ? "locked" : cleared ? "done" : "current";
@@ -103,13 +109,15 @@
             data-state="${state}"
             data-c3-sea="${seaIndex}"
             data-c3-level="${levelIndex}"
-            ${unlocked ? "" : "disabled"}
-            aria-label="第 ${levelIndex + 1} 关 · ${App.escapeHtml(levelTitle)}"
+            aria-disabled="${!unlocked}"
+            aria-label="第 ${levelIndex + 1} 关 · ${App.escapeHtml(levelTitle)}${!unlocked ? '，未解锁' : cleared ? '，已完成' : ''}"
           >
             <span class="ring-float">
-              <span class="ring-preview c3-ring-preview" aria-hidden="true"><img src="assets/levels/level-0${visualLevelId}/environment/preview.png" alt="" draggable="false"></span>
+              <span class="ring-preview c3-ring-preview" aria-hidden="true" style="--chapter-preview-position:${preview.position};--chapter-preview-zoom:${preview.zoom}"><img src="${preview.src}" alt="" draggable="false"></span>
               <span class="ring-bubble" aria-hidden="true"></span>
               <span class="ring-index c3-index ${indexClasses[levelIndex]}">${number}</span>
+              <span class="chapter-caption"><strong>${App.escapeHtml(levelTitle)}</strong></span>
+              ${!unlocked ? '<span class="ring-state" aria-hidden="true"><svg viewBox="0 0 24 24"><rect x="5" y="10" width="14" height="11" rx="3"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/></svg></span>' : cleared ? '<span class="ring-state" aria-hidden="true">✓</span>' : ''}
             </span>
           </button>
         `;
